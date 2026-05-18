@@ -20,9 +20,10 @@ function loadTexture(path) {
   return texture
 }
 
-const textures = {
+export const textures = {
   dirt: loadTexture('/Poke/textures/dirt.png'),
   grass: loadTexture('/Poke/textures/pack/grass/grass-1-flower.png'),
+  grass_sand: loadTexture('/Poke/textures/grass_sand.png'),
   ground: loadTexture('/Poke/textures/ground.png'),
   grassSide: loadTexture('/Poke/textures/grass_side.png'),
   coalOre: loadTexture('/Poke/textures/coal_ore.png'),

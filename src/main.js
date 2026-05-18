@@ -110,7 +110,7 @@ function update(time) {
       fog = new FogExp2(0x2d6cdf, 0.05)
     } else {
       const viewDistance = (world.chunkSize.width - 1) * world.drawDistance
-      fog = new Fog(0x80a0e0, viewDistance * 0.6, viewDistance * 0.95)
+      fog = new Fog(0x80a0e0, viewDistance * 1, viewDistance * 1.4)
     }
 
     scene.fog = fog

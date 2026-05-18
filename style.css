@@ -9,6 +9,7 @@ body {
   inset: 0;
   z-index: 999;
   touch-action: none;
+  visibility: hidden;
 }
 
 /* =========================

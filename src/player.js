@@ -1,15 +1,17 @@
 import {
   AnimationMixer,
   CapsuleGeometry,
+  LoopOnce,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   PerspectiveCamera,
   Vector3,
 } from 'three'
 
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js'
 import { MobileControls } from './mobileControls'
-import { loadFBX } from './utils/loader'
+import { loadFBX, loadTexture } from './utils/loader'
 
 export class Player {
   constructor(scene, rapier, physicsWorld) {
@@ -17,6 +19,7 @@ export class Player {
     this.world = physicsWorld
 
     this.isMobile = 'ontouchstart' in window
+    this.dashVelocity = new Vector3()
 
     // mobile controls
     this.mobile = this.isMobile ? new MobileControls() : null
@@ -33,6 +36,8 @@ export class Player {
       200,
     )
 
+    this.externalVelocity = new Vector3()
+
     this.controls = new PointerLockControls(this.camera, document.body)
 
     scene.add(this.camera)
@@ -41,7 +46,8 @@ export class Player {
     this.input = new Vector3()
 
     this.walkSpeed = 2
-    this.runSpeed = 5
+    // this.runSpeed = 50
+    this.runSpeed = 6
     this.currentSpeed = this.walkSpeed
 
     // dimensões
@@ -61,12 +67,14 @@ export class Player {
       lastY: 0,
     }
 
+    this.isDashing = false
+
     // ===== RIGID BODY =====
 
     const bodyDesc = this.rapier.RigidBodyDesc.dynamic().setTranslation(
-      8,
+      0,
       32,
-      8,
+      0,
     )
 
     this.body = this.world.createRigidBody(bodyDesc)
@@ -78,9 +86,10 @@ export class Player {
       this.radius,
     )
 
-    // this.world.createCollider(colliderDesc, this.body)
-    this.collider = this.world.createCollider(colliderDesc, this.body)
+    colliderDesc.setFriction(0)
+    colliderDesc.setRestitution(0)
 
+    this.collider = this.world.createCollider(colliderDesc, this.body)
     this.body.lockRotations(true)
 
     // ===== DEBUG MESH =====
@@ -114,16 +123,66 @@ export class Player {
   }
 
   async loadModel(scene) {
-    const idle = await loadFBX('/Poke/models/Male/Idle.fbx')
+    const idle = await loadFBX('/Poke/models/Male/animations/Idle.fbx')
+    const alphaMap = await loadTexture(
+      '/Poke/models/Male/textures/chara_d_alpha.png',
+    )
+    const textures = {
+      tr0001_00_faceSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_skin_col_99.png',
+      ),
+      tr0001_00_hairSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_hair_col_00_01.png',
+      ),
+      tr0001_00_capSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_cap_col_01.png',
+      ),
+      tr0001_00_skinSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_skin_col_99.png',
+      ),
+      tr0001_00_topsSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_tops_col_01.png',
+      ),
+      // tr0001_00_pupilSkin: await loadTexture(
+      //   '/Poke/models/Male/textures/tr0001_00_eye_col_00_01.png',
+      // ),
+      tr0001_00_bottomsSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_bottoms_col_01.png',
+      ),
+      tr0001_00_shoesSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_shoes_col_01.png',
+      ),
+      tr0001_00_bagSkin1: await loadTexture(
+        '/Poke/models/Male/textures/tr0001_00_bag_col_01.png',
+      ),
+    }
 
     this.model = idle
     this.model.scale.setScalar(0.01)
 
     this.model.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.castShadow = true
-        obj.receiveShadow = true
+      if (!obj.isMesh) return
+
+      obj.castShadow = true
+      obj.receiveShadow = true
+      const texture = textures[obj.name]
+
+      if (!texture) return
+
+      if (obj.name === 'tr0001_00_pupilSkin') {
+        texture.flipY = false
+        texture.repeat.set(1, 1 / 3)
+        texture.offset.set(0, 2 / 3)
       }
+
+      obj.material = new MeshStandardMaterial({
+        map: texture,
+        alphaMap,
+        // transparent: true,
+
+        roughness: 1,
+        metalness: 0,
+      })
     })
 
     scene.add(this.model)
@@ -138,20 +197,19 @@ export class Player {
      */
     this.actions.idle = this.mixer.clipAction(idle.animations[0])
 
-    const walk = await loadFBX('/Poke/models/Male/Walking.fbx')
+    const walk = await loadFBX('/Poke/models/Male/animations/Walking.fbx')
     this.actions.walk = this.mixer.clipAction(walk.animations[0])
 
-    const run = await loadFBX('/Poke/models/Male/Run.fbx')
+    const run = await loadFBX('/Poke/models/Male/animations/Run.fbx')
     this.actions.run = this.mixer.clipAction(run.animations[0])
 
-    const jump = await loadFBX('/Poke/models/Male/Jumping.fbx')
-    this.actions.jump = this.mixer.clipAction(jump.animations[0])
-
-    const falling = await loadFBX('/Poke/models/Male/Falling.fbx')
+    const falling = await loadFBX('/Poke/models/Male/animations/Falling.fbx')
     this.actions.falling = this.mixer.clipAction(falling.animations[0])
 
-    const roll = await loadFBX('/Poke/models/Male/Roll3.fbx')
+    const roll = await loadFBX('/Poke/models/Male/animations/Roll.fbx')
     this.actions.roll = this.mixer.clipAction(roll.animations[0])
+    this.actions.roll.setLoop(LoopOnce, 1)
+    this.actions.roll.clampWhenFinished = true
 
     /*
      * DEFAULT
@@ -159,12 +217,23 @@ export class Player {
     this.playAnimation('idle')
   }
 
+  isAnimationFinished(action) {
+    if (!action) return true
+
+    return action.time >= action.getClip().duration
+  }
+
   playAnimation(name) {
     const action = this.actions[name]
+    if (!action || this.activeAction === action) return
 
-    if (!action) return
-
-    if (this.activeAction === action) return
+    if (
+      this.activeAction &&
+      this.activeAction.repetitions === 1 &&
+      !this.isAnimationFinished(this.activeAction)
+    ) {
+      return
+    }
 
     if (this.activeAction) {
       this.activeAction.fadeOut(this.animationFadeDuration)
@@ -187,7 +256,7 @@ export class Player {
       this.mouse.x -= e.movementX * 0.002
       this.mouse.y -= e.movementY * 0.002
 
-      this.mouse.y = Math.max(-0.5, Math.min(0.2, this.mouse.y))
+      this.mouse.y = Math.max(-0.5, Math.min(0.5, this.mouse.y))
     })
   }
 
@@ -288,16 +357,6 @@ export class Player {
       moveX += -this.mobile.input.moveX
       moveZ += -this.mobile.input.moveY
 
-      // JUMP
-      if (this.mobile.input.jump && !this.mobileStates.jumpPressed) {
-        this.mobileStates.jumpPressed = true
-        this.jump()
-      }
-
-      if (!this.mobile.input.jump) {
-        this.mobileStates.jumpPressed = false
-      }
-
       // ROLL
       if (this.mobile.input.roll && !this.mobileStates.rollPressed) {
         this.mobileStates.rollPressed = true
@@ -332,10 +391,19 @@ export class Player {
 
     // ===== VELOCIDADE ANALÓGICA =====
 
-    const speed = this.mobile ? this.runSpeed * strength : this.currentSpeed
-    const move = direction.multiplyScalar(speed)
+    // const speed = this.mobile ? this.runSpeed * strength : this.currentSpeed
+    // const move = direction.multiplyScalar(speed)
+    const move = new Vector3()
+
+    if (this.isDashing) {
+      move.copy(this.dashVelocity).multiplyScalar(8)
+    } else {
+      const speed = this.mobile ? this.runSpeed * strength : this.currentSpeed
+      move.copy(direction).multiplyScalar(speed)
+    }
 
     const vel = this.body.linvel()
+
     this.body.setLinvel(
       {
         x: move.x,
@@ -345,7 +413,7 @@ export class Player {
       true,
     )
 
-    if (direction.lengthSq() > 0.0001 && this.model) {
+    if (!this.isDashing && direction.lengthSq() > 0.0001 && this.model) {
       const targetRotation = Math.atan2(direction.x, direction.z)
 
       this.model.rotation.y = targetRotation
@@ -394,24 +462,36 @@ export class Player {
     document.getElementById('player-position').innerHTML = this.toString()
 
     const horizontalSpeed = Math.sqrt(vel.x * vel.x + vel.z * vel.z)
-    // console.log(`SPEED: ${horizontalSpeed.toFixed(2)}`)
+    console.log(`SPEED: ${horizontalSpeed.toFixed(2)}`)
+
+    // const grounded = this.isOnGround()
+
+    // if (!grounded) {
+    //   this.playAnimation('falling')
+    // } else {
+    //   if (horizontalSpeed < 0.1) {
+    //     this.playAnimation('idle')
+    //   } else if (horizontalSpeed < this.runSpeed * 0.6) {
+    //     this.playAnimation('walk')
+    //   } else {
+    //     this.playAnimation('run')
+    //   }
+    // }
 
     const grounded = this.isOnGround()
 
-    if (!grounded) {
+    const hasMovementInput = Math.abs(moveX) > 0.01 || Math.abs(moveZ) > 0.01
+
+    if (this.isDashing) {
+      // roll controla sozinho
+    } else if (!grounded) {
       this.playAnimation('falling')
-      // if (vel.y > 0) {
-      //   this.playAnimation('jump')
-      // } else {
-      // }
+    } else if (!hasMovementInput) {
+      this.playAnimation('idle')
+    } else if (this.currentSpeed === this.walkSpeed) {
+      this.playAnimation('walk')
     } else {
-      if (horizontalSpeed < 0.1) {
-        this.playAnimation('idle')
-      } else if (horizontalSpeed < this.runSpeed * 0.6) {
-        this.playAnimation('walk')
-      } else {
-        this.playAnimation('run')
-      }
+      this.playAnimation('run')
     }
   }
 
@@ -424,7 +504,7 @@ export class Player {
       z: origin.z,
     }
 
-    const ray = new this.rapier.Ray(rayOrigin, { x: 0, y: -2, z: 0 })
+    const ray = new this.rapier.Ray(rayOrigin, { x: 0, y: -3, z: 0 })
 
     const hit = this.world.castRay(
       ray,
@@ -434,8 +514,6 @@ export class Player {
       undefined,
       this.collider,
     )
-
-    console.log(hit)
 
     return hit !== null
   }
@@ -456,18 +534,25 @@ export class Player {
     )
   }
 
-  dash() {
-    const yaw = this.mouse.x
-    const forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).normalize()
+  onDashFinished = (event) => {
+    if (event.action !== this.actions.roll) return
+    this.isDashing = false
+    this.mixer.removeEventListener('finished', this.onDashFinished)
+  }
 
-    this.body.applyImpulse(
-      {
-        x: forward.x * 8,
-        y: 0,
-        z: forward.z * 8,
-      },
-      true,
-    )
+  dash() {
+    if (this.isDashing) return
+    this.isDashing = true
+
+    this.playAnimation('roll')
+
+    // pega direção atual do personagem
+    const forward = new Vector3(0, 0, 1)
+    forward.applyAxisAngle(new Vector3(0, 1, 0), this.model.rotation.y)
+
+    this.dashVelocity.copy(forward).normalize()
+
+    this.mixer.addEventListener('finished', this.onDashFinished)
   }
 
   onKeyDown(event) {
@@ -492,9 +577,8 @@ export class Player {
         this.input.x = -1
         break
 
-      case 'KeyE':
       case 'Space':
-        this.jump()
+        this.dash()
         break
 
       case 'ShiftLeft':

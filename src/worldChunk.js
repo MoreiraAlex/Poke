@@ -10,18 +10,18 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
-  RepeatWrapping,
-  ShaderMaterial,
   Vector3,
 } from 'three'
 
 import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js'
 
 import { RNG } from './rng'
-import { blocks } from './blocks'
+import { blocks, textures } from './blocks'
 import { Water } from 'three/examples/jsm/Addons.js'
 
 export class WorldChunk extends Group {
@@ -243,7 +243,7 @@ export class WorldChunk extends Group {
    * =========================================================
    */
 
-  generateSurfaceMesh(rng) {
+  generateSurfaceMeshOld(rng) {
     this.clear()
 
     // this.generateWater()
@@ -412,8 +412,12 @@ export class WorldChunk extends Group {
     }
   }
 
-  generateSurfaceMeshOld(rng) {
+  generateSurfaceMesh(rng) {
     this.clear()
+
+    /*
+     * WATER CHECK
+     */
 
     let hasWater = false
 
@@ -434,34 +438,113 @@ export class WorldChunk extends Group {
       this.generateWaterOld()
     }
 
+    /*
+     * SIZE
+     */
+
     const width = this.size.width
     const depth = this.size.width
 
     /*
-     * TEXTURES
+     * BIOME TEXTURES
      */
 
-    const grassTexture = blocks.grass.material[2].map
-    const sandTexture = blocks.sand.material.map
-
-    grassTexture.wrapS = RepeatWrapping
-    grassTexture.wrapT = RepeatWrapping
-
-    sandTexture.wrapS = RepeatWrapping
-    sandTexture.wrapT = RepeatWrapping
+    const biomeTextures = {
+      Forest: blocks.grass.material[2].map,
+      Jungle: blocks.grass.material[2].map,
+      Desert: blocks.sand.material.map,
+      Snow: blocks.snow.material[2].map,
+      Ocean: blocks.sand.material.map,
+      Mountain: blocks.ground.material.map,
+      Special: blocks.ground.material.map,
+    }
 
     /*
-     * GEOMETRY
+     * TRANSITION TEXTURES
      */
 
-    const vertices = []
-    const uvs = []
-    const indices = []
-    const blends = []
+    const transitionTextures = {
+      'Desert-Forest': textures.grass_sand,
+      'Forest-Snow': textures.forest_snow,
+      'Desert-Jungle': textures.grass_sand,
+      'Mountain-Snow': textures.snow_rock,
+    }
 
-    let indexOffset = 0
+    /*
+     * GEOMETRY STORAGE
+     */
+
+    const biomeGeometries = {}
+    const transitionGeometries = {}
+
+    for (const biome in this.params.biomes.biomeSettings) {
+      biomeGeometries[biome] = {
+        vertices: [],
+        indices: [],
+        uvs: [],
+        indexOffset: 0,
+      }
+    }
 
     const uvScale = 4
+
+    /*
+     * HELPERS
+     */
+
+    const getTransitionKey = (a, b) => {
+      return [a, b].sort().join('-')
+    }
+
+    const addQuad = ({
+      geometry,
+      x,
+      z,
+      h00,
+      h10,
+      h11,
+      h01,
+      uv,
+      yOffset = 0,
+    }) => {
+      geometry.vertices.push(
+        x,
+        h00 + yOffset,
+        z,
+
+        x + 1,
+        h10 + yOffset,
+        z,
+
+        x + 1,
+        h11 + yOffset,
+        z + 1,
+
+        x,
+        h01 + yOffset,
+        z + 1,
+      )
+
+      geometry.uvs.push(...uv)
+
+      const i = geometry.indexOffset
+
+      geometry.indices.push(
+        i,
+        i + 3,
+        i + 1,
+
+        i + 1,
+        i + 3,
+        i + 2,
+      )
+
+      geometry.indexOffset += 4
+    }
+
+    /*
+     * BUILD GEOMETRY
+     */
 
     for (let x = 0; x < width; x++) {
       for (let z = 0; z < depth; z++) {
@@ -476,220 +559,229 @@ export class WorldChunk extends Group {
         const worldZ = this.position.z + z
 
         /*
-         * POSITIONS
+         * BASE TERRAIN
          */
 
-        vertices.push(
+        addQuad({
+          geometry: biomeGeometries[biome],
+
           x,
+          z,
+
           h00,
-          z,
-
-          x + 1,
           h10,
-          z,
-
-          x + 1,
           h11,
-          z + 1,
-
-          x,
           h01,
-          z + 1,
-        )
+
+          uv: [
+            worldX / uvScale,
+            worldZ / uvScale,
+
+            (worldX + 1) / uvScale,
+            worldZ / uvScale,
+
+            (worldX + 1) / uvScale,
+            (worldZ + 1) / uvScale,
+
+            worldX / uvScale,
+            (worldZ + 1) / uvScale,
+          ],
+        })
 
         /*
-         * UVS
+         * TRANSITIONS
          */
 
-        uvs.push(
-          worldX / uvScale,
-          worldZ / uvScale,
+        const neighbors = {
+          right: this.getTerrainBiome(x + 1, z),
+          left: this.getTerrainBiome(x - 1, z),
+          top: this.getTerrainBiome(x, z - 1),
+          bottom: this.getTerrainBiome(x, z + 1),
+        }
 
-          (worldX + 1) / uvScale,
-          worldZ / uvScale,
+        for (const direction in neighbors) {
+          const neighborBiome = neighbors[direction]
 
-          (worldX + 1) / uvScale,
-          (worldZ + 1) / uvScale,
-
-          worldX / uvScale,
-          (worldZ + 1) / uvScale,
-        )
-
-        /*
-         * BLEND
-         */
-
-        // 0 = grass
-        // 1 = sand
-
-        let blend = biome === 'Desert' ? 1 : 0
-
-        const neighbors = [
-          this.getTerrainBiome(x + 1, z),
-          this.getTerrainBiome(x - 1, z),
-          this.getTerrainBiome(x, z + 1),
-          this.getTerrainBiome(x, z - 1),
-        ]
-
-        let different = 0
-
-        for (const n of neighbors) {
-          if (n !== biome) {
-            different++
+          if (!neighborBiome || neighborBiome === biome) {
+            continue
           }
+
+          const transitionKey = getTransitionKey(biome, neighborBiome)
+
+          const transitionTexture = transitionTextures[transitionKey]
+
+          if (!transitionTexture) {
+            continue
+          }
+
+          if (!transitionGeometries[transitionKey]) {
+            transitionGeometries[transitionKey] = {
+              vertices: [],
+              indices: [],
+              uvs: [],
+              indexOffset: 0,
+            }
+          }
+
+          /*
+           * UV ORIENTATION
+           */
+
+          let uv = []
+
+          switch (direction) {
+            /*
+             * TRANSIÇÃO PRA DIREITA
+             */
+            case 'right':
+              uv = [0, 1, 1, 1, 1, 0, 0, 0]
+              break
+
+            /*
+             * TRANSIÇÃO PRA ESQUERDA
+             */
+            case 'left':
+              uv = [1, 0, 0, 0, 0, 1, 1, 1]
+              break
+
+            /*
+             * TRANSIÇÃO PRA CIMA
+             */
+            case 'top':
+              uv = [0, 0, 0, 1, 1, 1, 1, 0]
+              break
+
+            /*
+             * TRANSIÇÃO PRA BAIXO
+             */
+            case 'bottom':
+              uv = [1, 1, 1, 0, 0, 0, 0, 1]
+              break
+          }
+
+          addQuad({
+            geometry: transitionGeometries[transitionKey],
+
+            x,
+            z,
+
+            h00,
+            h10,
+            h11,
+            h01,
+
+            uv,
+
+            /*
+             * evita z-fighting
+             */
+            yOffset: 0.03,
+          })
         }
-
-        const edgeBlend = different / 4
-
-        // suaviza borda
-        if (biome === 'Desert') {
-          blend = 1 - edgeBlend * 1
-        } else {
-          blend = edgeBlend * 1
-        }
-
-        blends.push(blend, blend, blend, blend)
-
-        /*
-         * INDICES
-         */
-
-        const i = indexOffset
-
-        indices.push(
-          i,
-          i + 3,
-          i + 1,
-
-          i + 1,
-          i + 3,
-          i + 2,
-        )
-
-        indexOffset += 4
       }
     }
 
     /*
-     * GEOMETRY
+     * CREATE BIOME MESHES
      */
 
-    const geometry = new BufferGeometry()
+    for (const biome in biomeGeometries) {
+      const data = biomeGeometries[biome]
 
-    geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-
-    geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-
-    geometry.setAttribute('blend', new Float32BufferAttribute(blends, 1))
-
-    geometry.setIndex(indices)
-
-    geometry.computeVertexNormals()
-
-    /*
-     * MATERIAL
-     */
-
-    const material = new ShaderMaterial({
-      uniforms: {
-        grassTexture: {
-          value: grassTexture,
-        },
-
-        sandTexture: {
-          value: sandTexture,
-        },
-      },
-
-      vertexShader: `
-      attribute float blend;
-
-      varying vec2 vUv;
-      varying float vBlend;
-
-      void main() {
-
-        vUv = uv;
-        vBlend = blend;
-
-        gl_Position =
-          projectionMatrix *
-          modelViewMatrix *
-          vec4(position, 1.0);
-
+      if (data.vertices.length === 0) {
+        continue
       }
-    `,
 
-      fragmentShader: `
-      uniform sampler2D grassTexture;
-      uniform sampler2D sandTexture;
+      const geometry = new BufferGeometry()
 
-      varying vec2 vUv;
-      varying float vBlend;
+      geometry.setAttribute(
+        'position',
+        new Float32BufferAttribute(data.vertices, 3),
+      )
 
-      void main() {
+      geometry.setAttribute('uv', new Float32BufferAttribute(data.uvs, 2))
 
-        vec2 tiledUv = vUv;
+      geometry.setIndex(data.indices)
 
-        vec4 grass =
-          texture2D(grassTexture, tiledUv);
+      geometry.computeVertexNormals()
 
-        vec4 sand =
-          texture2D(sandTexture, tiledUv);
+      const material = new MeshStandardMaterial({
+        map: biomeTextures[biome],
+      })
 
-        // noise fake pra quebrar borda reta
-        float noise =
-          sin(vUv.x * 20.0) *
-          sin(vUv.y * 20.0) * 0.08;
+      const mesh = new Mesh(geometry, material)
 
-        float blend =
-          clamp(vBlend + noise, 0.0, 1.0);
+      mesh.castShadow = true
+      mesh.receiveShadow = true
 
-        vec4 finalColor =
-          mix(grass, sand, blend);
+      this.add(mesh)
 
-        gl_FragColor = finalColor;
+      /*
+       * PHYSICS
+       */
 
-      }
-    `,
-    })
+      const colliderDesc = this.rapier.ColliderDesc.trimesh(
+        geometry.attributes.position.array,
+        geometry.index.array,
+      )
+      colliderDesc.setFriction(1)
 
-    /*
-     * MESH
-     */
+      const body = this.physicsWorld.createRigidBody(
+        this.rapier.RigidBodyDesc.fixed().setTranslation(
+          this.position.x,
+          this.position.y,
+          this.position.z,
+        ),
+      )
 
-    const mesh = new Mesh(geometry, material)
+      this.physicsWorld.createCollider(colliderDesc, body)
 
-    mesh.castShadow = true
-    mesh.receiveShadow = true
+      /*
+       * RESOURCES
+       */
 
-    this.add(mesh)
-
-    /*
-     * PHYSICS
-     */
-
-    const colliderDesc = this.rapier.ColliderDesc.trimesh(
-      geometry.attributes.position.array,
-      geometry.index.array,
-    )
-
-    const body = this.physicsWorld.createRigidBody(
-      this.rapier.RigidBodyDesc.fixed().setTranslation(
-        this.position.x,
-        this.position.y,
-        this.position.z,
-      ),
-    )
-
-    this.physicsWorld.createCollider(colliderDesc, body)
-
-    /*
-     * RESOURCES
-     */
-
-    for (const biome in this.params.biomes.biomeSettings) {
       this.generateResources(rng, biome)
+    }
+
+    /*
+     * CREATE TRANSITION MESHES
+     */
+
+    for (const key in transitionGeometries) {
+      const data = transitionGeometries[key]
+
+      if (data.vertices.length === 0) {
+        continue
+      }
+
+      const geometry = new BufferGeometry()
+
+      geometry.setAttribute(
+        'position',
+        new Float32BufferAttribute(data.vertices, 3),
+      )
+
+      geometry.setAttribute('uv', new Float32BufferAttribute(data.uvs, 2))
+
+      geometry.setIndex(data.indices)
+
+      geometry.computeVertexNormals()
+
+      const material = new MeshStandardMaterial({
+        map: transitionTextures[key],
+
+        transparent: true,
+        alphaTest: 0.1,
+
+        depthWrite: false,
+      })
+
+      const mesh = new Mesh(geometry, material)
+
+      mesh.renderOrder = 1
+      mesh.receiveShadow = true
+
+      this.add(mesh)
     }
   }
 
@@ -726,7 +818,7 @@ export class WorldChunk extends Group {
 
   generateResources(rng, biome) {
     if (biome === 'Forest' || biome === 'Jungle') {
-      // this.generateGrassMeshes(rng, biome)
+      this.generateGrassMeshes(rng, biome)
       this.generateTreeMeshes(rng, biome)
     }
 
@@ -744,76 +836,6 @@ export class WorldChunk extends Group {
    * =========================================================
    */
 
-  generateGrassMeshesOld(rng, biome) {
-    const biomeData = this.getBiomeData(biome)
-
-    const validPositions = this.getBiomePositions(biome)
-
-    if (validPositions.length === 0) {
-      return
-    }
-
-    const patchCount = biomeData.grass.patchCount || 40
-
-    const minDistance = biomeData.grass.minPatchDistance || 6
-
-    const createdPatches = []
-
-    for (let i = 0; i < patchCount; i++) {
-      let tries = 0
-      let validPosition = false
-
-      let centerX = 0
-      let centerZ = 0
-
-      while (!validPosition && tries < 100) {
-        const randomPosition =
-          validPositions[Math.floor(rng.random() * validPositions.length)]
-
-        centerX = randomPosition.x
-        centerZ = randomPosition.z
-
-        validPosition = true
-
-        for (const patch of createdPatches) {
-          const dx = patch.x - centerX
-          const dz = patch.z - centerZ
-
-          const dist = Math.sqrt(dx * dx + dz * dz)
-
-          if (dist < minDistance) {
-            validPosition = false
-            break
-          }
-        }
-
-        tries++
-      }
-
-      if (!validPosition) {
-        continue
-      }
-
-      createdPatches.push({
-        x: centerX,
-        z: centerZ,
-      })
-
-      const radius =
-        biomeData.grass.minPatchSize +
-        Math.floor(
-          rng.random() *
-            (biomeData.grass.maxPatchSize - biomeData.grass.minPatchSize),
-        )
-
-      if (i < 5) {
-        this.generateGrassPatch(rng, centerX, centerZ, radius, biome)
-      }
-
-      // this.generateGrassPatch(rng, centerX, centerZ, radius, biome)
-    }
-  }
-
   generateGrassMeshes(rng, biome) {
     const biomeData = this.getBiomeData(biome)
     const validPositions = this.getBiomePositions(biome)
@@ -822,7 +844,7 @@ export class WorldChunk extends Group {
       return
     }
 
-    const geometry = new PlaneGeometry(1, 1)
+    const geometry = new PlaneGeometry(0.5, 1)
     geometry.translate(0, 0.5, 0)
 
     const maxBlades = 50000
@@ -946,73 +968,6 @@ export class WorldChunk extends Group {
     this.add(grassMesh)
   }
 
-  generateGrassPatch(rng, centerX, centerZ, radius, biome) {
-    console.log('novo patch')
-    const biomeData = this.getBiomeData(biome)
-
-    // const geometry = new PlaneGeometry(1, 1, 1, 4)
-    const geometry = new PlaneGeometry(1, 1)
-
-    geometry.translate(0, 0.5, 0)
-
-    const bladeTotal = radius * radius * 50
-
-    const mesh = new InstancedMesh(geometry, blocks.bush.material, bladeTotal)
-
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-
-    const matrix = new Matrix4()
-
-    let count = 0
-
-    const baseHeight =
-      biomeData.grass.minHeight +
-      rng.random() * (biomeData.grass.maxHeight - biomeData.grass.minHeight)
-
-    for (let i = 0; i < bladeTotal; i++) {
-      const angle = rng.random() * Math.PI * 2
-      const distance = Math.sqrt(rng.random()) * radius
-
-      const x = centerX + Math.cos(angle) * distance
-      const z = centerZ + Math.sin(angle) * distance
-
-      if (x < 0 || z < 0 || x >= this.size.width || z >= this.size.width) {
-        continue
-      }
-
-      const groundHeight = this.getSurfaceHeight(x, z)
-
-      if (groundHeight <= this.params.terrain.waterOffset + 1) {
-        continue
-      }
-
-      const tiltX = (rng.random() - 0.5) * 0.15
-      const tiltZ = (rng.random() - 0.5) * 0.15
-
-      const height = baseHeight * (0.7 + rng.random() * 0.4)
-      const width = 0.7 + rng.random() * 0.5
-
-      const position = new Vector3(x, groundHeight - height / 4, z)
-
-      const quaternion = new Quaternion().setFromEuler(
-        new Euler(tiltX, 0, tiltZ),
-      )
-
-      const scale = new Vector3(width, height, 1)
-
-      matrix.compose(position, quaternion, scale)
-      mesh.setMatrixAt(count, matrix)
-
-      count++
-    }
-
-    mesh.count = count
-    mesh.instanceMatrix.needsUpdate = true
-
-    this.add(mesh)
-  }
-
   /*
    * =========================================================
    * TREES
@@ -1098,6 +1053,9 @@ export class WorldChunk extends Group {
       }
 
       const collider = this.rapier.ColliderDesc.cylinder(trunkHeight / 2, 0.4)
+      collider.setFriction(0)
+      collider.setRestitution(0)
+
       const body = this.physicsWorld.createRigidBody(
         this.rapier.RigidBodyDesc.fixed().setTranslation(
           x + this.position.x,
@@ -1170,7 +1128,7 @@ export class WorldChunk extends Group {
    * =========================================================
    */
 
-  generateRockMeshes(rng, biome) {
+  generateRockMeshesOld(rng, biome) {
     const biomeData = this.getBiomeData(biome)
 
     const validPositions = this.getBiomePositions(biome)
@@ -1180,15 +1138,35 @@ export class WorldChunk extends Group {
     }
 
     const geometry = new DodecahedronGeometry(1, 0)
+    // const geometry = new BoxGeometry(1, 1)
+
+    // const mesh = new InstancedMesh(
+    //   geometry,
+    //   blocks.stone.material,
+    //   biomeData.rocks.maxCount,
+    // )
 
     const mesh = new InstancedMesh(
       geometry,
-      blocks.stone.material,
+      // blocks.stone.material,
+      new MeshBasicMaterial({
+        color: 0xff0000,
+        wireframe: true,
+      }),
       biomeData.rocks.maxCount,
     )
 
-    mesh.castShadow = true
-    mesh.receiveShadow = true
+    const debugMesh = new InstancedMesh(
+      geometry,
+      new MeshBasicMaterial({
+        color: 0x00ff00,
+        wireframe: true,
+      }),
+      biomeData.rocks.maxCount,
+    )
+
+    // mesh.castShadow = true
+    // mesh.receiveShadow = true
 
     const matrix = new Matrix4()
 
@@ -1229,12 +1207,23 @@ export class WorldChunk extends Group {
 
       matrix.compose(new Vector3(x, groundHeight, z), quaternion, scale)
 
+      debugMesh.position.set(x, groundHeight, z)
+      debugMesh.scale.set(scale.x * 0.9, scale.y * 0.9, scale.z * 0.9)
+      debugMesh.rotation.set(euler.x, euler.y, euler.z)
+
       mesh.setMatrixAt(count, matrix)
 
       count++
       this.setObj(x, z, 'rock')
 
-      const collider = this.rapier.ColliderDesc.ball(size)
+      // const collider = this.rapier.ColliderDesc.cuboid(
+      //   scale.x * 0.8,
+      //   scale.y * 0.8,
+      //   scale.z * 0.8,
+      // )
+      const vertices = geometry.attributes.position.array
+      const collider = this.rapier.ColliderDesc.convexHull(vertices)
+      collider.setFriction(0)
 
       const body = this.physicsWorld.createRigidBody(
         this.rapier.RigidBodyDesc.fixed().setTranslation(
@@ -1242,6 +1231,11 @@ export class WorldChunk extends Group {
           groundHeight + this.position.y,
           z + this.position.z,
         ),
+        // .setTranslation(
+        //   x + this.position.x,
+        //   groundHeight + scale.y * 0.8 + this.position.y,
+        //   z + this.position.z,
+        // ),
       )
 
       this.physicsWorld.createCollider(collider, body)
@@ -1251,6 +1245,190 @@ export class WorldChunk extends Group {
     mesh.instanceMatrix.needsUpdate = true
 
     this.add(mesh)
+    this.add(debugMesh)
+  }
+
+  generateRockMeshes(rng, biome) {
+    const biomeData = this.getBiomeData(biome)
+
+    const validPositions = this.getBiomePositions(biome)
+
+    if (validPositions.length === 0) {
+      return
+    }
+
+    /*
+     * BASE GEOMETRY
+     */
+    const geometry = new DodecahedronGeometry(1, 0)
+
+    /*
+     * ROCK MESH
+     */
+    const mesh = new InstancedMesh(
+      geometry,
+      blocks.stone.material,
+      // new MeshBasicMaterial({
+      //   color: 0xff0000,
+      //   wireframe: true,
+      // }),
+      biomeData.rocks.maxCount,
+    )
+
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+
+    /*
+     * DEBUG COLLIDER
+     */
+    const debugMesh = new InstancedMesh(
+      geometry,
+      new MeshBasicMaterial({
+        color: 0x00ff00,
+        wireframe: true,
+      }),
+      biomeData.rocks.maxCount,
+    )
+
+    /*
+     * HELPERS
+     */
+    const matrix = new Matrix4()
+
+    const quaternion = new Quaternion()
+    const euler = new Euler()
+
+    const visualScale = new Vector3()
+    const colliderScale = new Vector3()
+
+    let count = 0
+
+    const totalRocks = Math.min(
+      Math.floor(validPositions.length * biomeData.rocks.frequency),
+      biomeData.rocks.maxCount,
+    )
+
+    /*
+     * BASE VERTICES
+     */
+    const baseVertices = geometry.attributes.position.array
+
+    for (let i = 0; i < totalRocks; i++) {
+      const randomPosition =
+        validPositions[Math.floor(rng.random() * validPositions.length)]
+
+      const { x, z, groundHeight } = randomPosition
+
+      /*
+       * SIZE
+       */
+      const size =
+        biomeData.rocks.minSize +
+        rng.random() * (biomeData.rocks.maxSize - biomeData.rocks.minSize)
+
+      /*
+       * ROTATION
+       */
+      euler.set(
+        rng.random() * Math.PI,
+        rng.random() * Math.PI,
+        rng.random() * Math.PI,
+      )
+
+      quaternion.setFromEuler(euler)
+
+      /*
+       * VISUAL SCALE
+       */
+      visualScale.set(
+        size * (0.8 + rng.random() * 0.4),
+        size * (0.6 + rng.random() * 0.8),
+        size * (0.8 + rng.random() * 0.4),
+      )
+
+      /*
+       * COLLIDER SCALE
+       */
+      // colliderScale.copy(visualScale).multiplyScalar(0.95)
+      colliderScale.copy(visualScale)
+
+      /*
+       * VISUAL ROCK
+       */
+      matrix.compose(new Vector3(x, groundHeight, z), quaternion, visualScale)
+
+      mesh.setMatrixAt(count, matrix)
+
+      /*
+       * DEBUG COLLIDER
+       */
+      matrix.compose(new Vector3(x, groundHeight, z), quaternion, colliderScale)
+
+      debugMesh.setMatrixAt(count, matrix)
+
+      /*
+       * COLLIDER VERTICES ESCALADOS
+       */
+      const scaledVertices = new Float32Array(baseVertices.length)
+
+      for (let v = 0; v < baseVertices.length; v += 3) {
+        scaledVertices[v] = baseVertices[v] * colliderScale.x
+        scaledVertices[v + 1] = baseVertices[v + 1] * colliderScale.y
+        scaledVertices[v + 2] = baseVertices[v + 2] * colliderScale.z
+      }
+
+      /*
+       * CONVEX HULL COLLIDER
+       */
+      const colliderDesc = this.rapier.ColliderDesc.convexHull(scaledVertices)
+
+      if (!colliderDesc) {
+        continue
+      }
+
+      colliderDesc.setFriction(1).setRestitution(0).setTranslation(0, 0, 0)
+
+      /*
+       * BODY
+       */
+      const body = this.physicsWorld.createRigidBody(
+        this.rapier.RigidBodyDesc.fixed().setTranslation(
+          x + this.position.x,
+          groundHeight + this.position.y,
+          z + this.position.z,
+        ),
+      )
+
+      /*
+       * APPLY ROTATION
+       */
+      body.setRotation(quaternion, true)
+
+      this.physicsWorld.createCollider(colliderDesc, body)
+
+      /*
+       * MAP DATA
+       */
+      this.setObj(x, z, 'rock')
+
+      count++
+    }
+
+    /*
+     * FINALIZE
+     */
+    mesh.count = count
+    mesh.instanceMatrix.needsUpdate = true
+
+    debugMesh.count = count
+    debugMesh.instanceMatrix.needsUpdate = true
+
+    this.add(mesh)
+
+    /*
+     * DEBUG
+     */
+    this.add(debugMesh)
   }
 
   generateMontainMeshes(rng, biome) {
