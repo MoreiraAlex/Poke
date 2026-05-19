@@ -26,7 +26,7 @@ const physicsWorld = new RAPIER.World(gravity)
 
 // UI Setup
 const stats = new Stats()
-document.body.appendChild(stats.dom)
+// document.body.appendChild(stats.dom)
 
 // Renderer setup
 const renderer = new WebGLRenderer()
@@ -150,5 +150,5 @@ window.addEventListener('resize', () => {
 })
 
 setupLights()
-setupUI(scene, world, player)
+// setupUI(scene, world, player)
 // update()

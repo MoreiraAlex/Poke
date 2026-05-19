@@ -713,6 +713,7 @@ export class WorldChunk extends Group {
 
       mesh.castShadow = true
       mesh.receiveShadow = true
+      mesh.name = 'ground'
 
       this.add(mesh)
 
@@ -780,6 +781,7 @@ export class WorldChunk extends Group {
 
       mesh.renderOrder = 1
       mesh.receiveShadow = true
+      mesh.name = 'ground'
 
       this.add(mesh)
     }
@@ -818,7 +820,7 @@ export class WorldChunk extends Group {
 
   generateResources(rng, biome) {
     if (biome === 'Forest' || biome === 'Jungle') {
-      this.generateGrassMeshes(rng, biome)
+      // this.generateGrassMeshes(rng, biome)
       this.generateTreeMeshes(rng, biome)
     }
 
@@ -856,6 +858,7 @@ export class WorldChunk extends Group {
     )
     grassMesh.castShadow = true
     grassMesh.receiveShadow = true
+    grassMesh.name = 'grass'
 
     const matrix = new Matrix4()
     let bladeIndex = 0
@@ -1005,9 +1008,11 @@ export class WorldChunk extends Group {
 
     trunksMesh.castShadow = true
     trunksMesh.receiveShadow = true
+    trunksMesh.name = 'trunks'
 
     leavesMesh.castShadow = true
     leavesMesh.receiveShadow = true
+    leavesMesh.name = 'leaves'
 
     const matrix = new Matrix4()
 
@@ -1277,6 +1282,7 @@ export class WorldChunk extends Group {
 
     mesh.castShadow = true
     mesh.receiveShadow = true
+    mesh.name = 'rock'
 
     /*
      * DEBUG COLLIDER
@@ -1428,7 +1434,7 @@ export class WorldChunk extends Group {
     /*
      * DEBUG
      */
-    this.add(debugMesh)
+    // this.add(debugMesh)
   }
 
   generateMontainMeshes(rng, biome) {
@@ -1579,6 +1585,7 @@ export class WorldChunk extends Group {
     })
 
     const mesh = new Mesh(new PlaneGeometry(), material)
+    mesh.name = 'water'
 
     mesh.rotateX(-Math.PI / 2)
 

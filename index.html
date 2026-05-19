@@ -1,40 +1,195 @@
 <!doctype html>
 <html lang="pt-br">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#000000" />
-    <link rel="stylesheet" href="style.css"/>
-    <title>pokemon</title>
-  </head>
-  <body>
-    <div id="mobile-controls">
 
-      <!-- LEFT SIDE -->
-      <div id="movement-zone">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#000000" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <title>pokemon</title>
 
-        <div id="joystick-base">
-          <div id="joystick-stick"></div>
+  <div id="hud" class="fixed inset-0 z-[990] pointer-events-none">
+    <!-- TOP LEFT -->
+    <!-- MAIN SLOT -->
+    <div id="active-slot" class="flex items-start gap-2">
+
+      <!-- PHOTO -->
+      <div class="relative w-24 h-24">
+
+        <!-- XP RING -->
+        <svg class="absolute inset-0 -rotate-90" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6" />
+
+          <circle id="active-slot-xp-ring" cx="50" cy="50" r="46" fill="none" stroke="#60a5fa" stroke-width="6"
+            stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="72" />
+        </svg>
+
+        <!-- PHOTO -->
+        <div class="absolute inset-[6px] rounded-full overflow-hidden border border-white/10">
+          <img id="active-slot-image" src=""
+            class="w-full h-full object-cover" />
         </div>
 
+        <!-- LEVEL -->
+        <div id="active-slot-level" class="absolute -bottom-1 left-1/2 -translate-x-1/2
+             px-2 py-[2px]
+             rounded-full
+             bg-black/70
+             text-[10px]
+             font-bold
+             text-white">
+          Lv.0
+        </div>
       </div>
 
-      <!-- RIGHT SIDE -->
-      <div id="camera-zone">
-
-        <div id="action-buttons">
-          <button class="action-btn" id="jump-btn">A</button>
-          <button class="action-btn" id="roll-btn">B</button>
-          <button class="action-btn" id="attack-btn">X</button>
+      <!-- INFO -->
+      <div class="flex flex-col gap-2 mt-2">
+        <!-- HP -->
+        <div class="relative w-48 py-3 rounded-full bg-white/10 overflow-hidden">
+          <div id="active-slot-hp-bar" class="absolute inset-y-0 left-0 w-[0%] bg-green-400 rounded-full"></div>
+          <div id="active-slot-hp-text" class="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white">0 / 0</div>
         </div>
+
+        <!-- STAMINA -->
+        <div class="relative w-40 py-2 rounded-full bg-white/10 overflow-hidden">
+          <div id="active-slot-stamina-bar" class="absolute inset-y-0 left-0 w-[0%] bg-cyan-400 rounded-full"></div>
+          <div id="active-slot-stamina-text" class="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white">0 / 0</div>
+        </div>
+
+        <!-- PARTY -->
+        <div class="flex gap-2">
+          <div id="party-slot-0" class="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-white/10"></div>
+          <div id="party-slot-1" class="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-white/10"></div>
+          <div id="party-slot-2" class="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-white/10"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP RIGHT -->
+    <div class="absolute top-4 right-4">
+
+      <!-- MINIMAP -->
+      <div class="w-40 h-40 rounded-full
+             bg-black/40
+             border-4 border-white/10
+             backdrop-blur-md
+             overflow-hidden
+             relative">
+
+        <img src="https://picsum.photos/300" class="w-full h-full object-cover opacity-60" />
+
+        <!-- PLAYER -->
+        <div class="absolute left-1/2 top-1/2
+               w-4 h-4 rounded-full
+               bg-green-400
+               -translate-x-1/2 -translate-y-1/2"></div>
 
       </div>
 
     </div>
-    <div id="info">
-      <div id="player-position"></div>
+
+  </div>
+
+  <div id="mobile-controls" class="fixed inset-0 z-[999] touch-none invisible">
+
+    <!-- LEFT SIDE -->
+    <div id="movement-zone" class="absolute left-0 top-0 w-1/2 h-full">
+
+      <div id="joystick-base" class="absolute w-[140px] h-[140px] rounded-full
+                bg-white/10 border-2 border-white/20
+                backdrop-blur-sm hidden pointer-events-none">
+        <div id="joystick-stick" class="absolute left-1/2 top-1/2
+                  w-16 h-16 rounded-full
+                  -translate-x-1/2 -translate-y-1/2
+                  bg-white/35"></div>
+      </div>
+
     </div>
-    <script type="module" src="./src/main.js"></script>
+
+    <!-- RIGHT SIDE -->
+    <div id="camera-zone" class="absolute right-0 top-0 w-1/2 h-full">
+
+      <!-- ACTION BUTTONS -->
+      <div id="action-buttons" class="absolute right-8 bottom-8
+         w-[260px] h-[260px]">
+
+        <!-- MAIN -->
+        <button id="attack-btn" class="absolute right-0 bottom-0
+           w-[110px] h-[110px]
+           rounded-full
+           bg-white/20
+           text-white text-4xl font-bold
+           backdrop-blur-sm
+           active:scale-95
+           pointer-events-auto">
+          X
+        </button>
+
+        <!-- TOP -->
+        <button id="jump-btn" class="absolute right-[70px] bottom-[120px]
+           w-[72px] h-[72px]
+           rounded-full
+           bg-white/20
+           text-white text-2xl font-bold
+           backdrop-blur-sm
+           active:scale-95
+           pointer-events-auto">
+          A
+        </button>
+
+        <!-- LEFT -->
+        <button id="roll-btn" class="absolute right-[120px] bottom-[40px]
+           w-[72px] h-[72px]
+           rounded-full
+           bg-white/20
+           text-white text-2xl font-bold
+           backdrop-blur-sm
+           active:scale-95
+           pointer-events-auto">
+          B
+        </button>
+
+        <!-- RIGHT -->
+        <button id="extra-btn" class="absolute right-[120px] bottom-[150px]
+           w-[60px] h-[60px]
+           rounded-full
+           bg-white/15
+           text-white text-xl font-bold
+           backdrop-blur-sm
+           active:scale-95
+           pointer-events-auto">
+          Y
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- CROSSHAIR -->
+  <div id="crosshair" class="fixed left-1/2 top-1/2 z-[1000] -translate-x-1/2 -translate-y-1/2 pointer-events-none">
+    <div class="relative w-6 h-6">
+      <!-- TOP -->
+      <div class="absolute left-1/2 top-0 w-[2px] h-2 bg-white/80 -translate-x-1/2 rounded-full"></div>
+      <!-- BOTTOM -->
+      <div class="absolute left-1/2 bottom-0 w-[2px] h-2 bg-white/80 -translate-x-1/2 rounded-full"></div>
+      <!-- LEFT -->
+      <div class="absolute left-0 top-1/2 w-2 h-[2px] bg-white/80 -translate-y-1/2 rounded-full"></div>
+      <!-- RIGHT -->
+      <div class="absolute right-0 top-1/2 w-2 h-[2px] bg-white/80 -translate-y-1/2 rounded-full"></div>
+      <!-- CENTER -->
+      <div class="absolute left-1/2 top-1/2 w-[4px] h-[4px] bg-white rounded-full -translate-x-1/2 -translate-y-1/2"></div>
+    </div>
+  </div>
+
+  <div id="info" class="absolute right-0 bottom-0 m-2
+            text-white text-2xl font-sans">
+    <div id="player-position"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
   </body>
+
 </html>

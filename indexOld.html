@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <title>pokemon</title>
+
+    <div
+      id="mobile-controls"
+      class="fixed inset-0 z-[999] touch-none invisible"
+    >
+
+      <!-- LEFT SIDE -->
+      <div
+        id="movement-zone"
+        class="absolute left-0 top-0 w-1/2 h-full"
+      >
+
+        <div
+          id="joystick-base"
+          class="absolute w-[140px] h-[140px] rounded-full
+                bg-white/10 border-2 border-white/20
+                backdrop-blur-sm hidden pointer-events-none"
+        >
+          <div
+            id="joystick-stick"
+            class="absolute left-1/2 top-1/2
+                  w-16 h-16 rounded-full
+                  -translate-x-1/2 -translate-y-1/2
+                  bg-white/35"
+          ></div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT SIDE -->
+      <div
+        id="camera-zone"
+        class="absolute right-0 top-0 w-1/2 h-full"
+      >
+
+        <div
+          id="action-buttons"
+          class="absolute right-6 bottom-6 flex gap-4"
+        >
+          <button
+            class="action-btn w-[72px] h-[72px]
+                  rounded-full border-none
+                  bg-white/20 text-white
+                  text-[28px] font-bold
+                  backdrop-blur-sm touch-none
+                  active:scale-95"
+            id="jump-btn"
+          >
+            A
+          </button>
+
+          <button
+            class="action-btn w-[72px] h-[72px]
+                  rounded-full border-none
+                  bg-white/20 text-white
+                  text-[28px] font-bold
+                  backdrop-blur-sm touch-none
+                  active:scale-95"
+            id="roll-btn"
+          >
+            B
+          </button>
+
+          <button
+            class="action-btn w-[72px] h-[72px]
+                  rounded-full border-none
+                  bg-white/20 text-white
+                  text-[28px] font-bold
+                  backdrop-blur-sm touch-none
+                  active:scale-95"
+            id="attack-btn"
+          >
+            X
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div
+      id="info"
+      class="absolute right-0 bottom-0 m-2
+            text-white text-2xl font-sans"
+    >
+      <div id="player-position"></div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>

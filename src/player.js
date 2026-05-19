@@ -1,11 +1,18 @@
 import {
   AnimationMixer,
+  BufferGeometry,
   CapsuleGeometry,
+  DodecahedronGeometry,
+  DoubleSide,
+  Line,
+  LineBasicMaterial,
   LoopOnce,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
+  Raycaster,
+  Vector2,
   Vector3,
 } from 'three'
 
@@ -15,8 +22,109 @@ import { loadFBX, loadTexture } from './utils/loader'
 
 export class Player {
   constructor(scene, rapier, physicsWorld) {
+    this.scene = scene
     this.rapier = rapier
-    this.world = physicsWorld
+    this.physicsWorld = physicsWorld
+
+    this.raycaster = new Raycaster()
+    this.rayLine = new Line(
+      new BufferGeometry(),
+      new LineBasicMaterial({
+        color: 0xff0000,
+        depthTest: false,
+      }),
+    )
+
+    this.rayLine.renderOrder = 999
+    this.scene.add(this.rayLine)
+
+    this.crosshair = document.getElementById('crosshair')
+    this.crosshairCenter = this.crosshair.querySelector('div > div:last-child')
+
+    this.currentTarget = null
+
+    this.hudSlots = {
+      active: {
+        image: document.getElementById('active-slot-image'),
+        level: document.getElementById('active-slot-level'),
+
+        hpBar: document.getElementById('active-slot-hp-bar'),
+        hpText: document.getElementById('active-slot-hp-text'),
+
+        staminaBar: document.getElementById('active-slot-stamina-bar'),
+        staminaText: document.getElementById('active-slot-stamina-text'),
+
+        xpRing: document.getElementById('active-slot-xp-ring'),
+      },
+
+      party: [
+        {
+          root: document.getElementById('party-slot-0'),
+          image: document.getElementById('party-slot-0-image'),
+          level: document.getElementById('party-slot-0-level'),
+          hp: document.getElementById('party-slot-0-hp'),
+          stamina: document.getElementById('party-slot-0-stamina'),
+          xp: document.getElementById('party-slot-0-xp'),
+        },
+
+        {
+          root: document.getElementById('party-slot-1'),
+          image: document.getElementById('party-slot-1-image'),
+          level: document.getElementById('party-slot-1-level'),
+          hp: document.getElementById('party-slot-1-hp'),
+          stamina: document.getElementById('party-slot-1-stamina'),
+          xp: document.getElementById('party-slot-1-xp'),
+        },
+
+        {
+          root: document.getElementById('party-slot-2'),
+          image: document.getElementById('party-slot-2-image'),
+          level: document.getElementById('party-slot-2-level'),
+          hp: document.getElementById('party-slot-2-hp'),
+          stamina: document.getElementById('party-slot-2-stamina'),
+          xp: document.getElementById('party-slot-2-xp'),
+        },
+      ],
+    }
+
+    this.trainer = {
+      name: 'Ash',
+      level: 1,
+      hp: 100,
+      maxHp: 100,
+      stamina: 100,
+      maxStamina: 100,
+      xp: 0,
+      maxXp: 1000,
+      image: 'https://play.pokemonshowdown.com/sprites/trainers/ash.png',
+    }
+
+    this.party = [
+      {
+        name: 'bulbasaur',
+        level: 5,
+        hp: 16,
+        maxHp: 50,
+        stamina: 40,
+        maxStamina: 40,
+        xp: 0,
+        maxXp: 100,
+        image:
+          'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png',
+      },
+      {
+        name: 'kakuna',
+        level: 8,
+        hp: 16,
+        maxHp: 20,
+        stamina: 40,
+        maxStamina: 40,
+        xp: 36,
+        maxXp: 100,
+        image:
+          'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/14.png',
+      },
+    ]
 
     this.isMobile = 'ontouchstart' in window
     this.dashVelocity = new Vector3()
@@ -68,6 +176,8 @@ export class Player {
     }
 
     this.isDashing = false
+    this.isCasting = false
+    this.isPointing = false
 
     // ===== RIGID BODY =====
 
@@ -77,7 +187,7 @@ export class Player {
       0,
     )
 
-    this.body = this.world.createRigidBody(bodyDesc)
+    this.body = this.physicsWorld.createRigidBody(bodyDesc)
 
     // ===== COLLIDER =====
 
@@ -89,7 +199,7 @@ export class Player {
     colliderDesc.setFriction(0)
     colliderDesc.setRestitution(0)
 
-    this.collider = this.world.createCollider(colliderDesc, this.body)
+    this.collider = this.physicsWorld.createCollider(colliderDesc, this.body)
     this.body.lockRotations(true)
 
     // ===== DEBUG MESH =====
@@ -114,12 +224,63 @@ export class Player {
     document.addEventListener('keydown', this.onKeyDown.bind(this))
     document.addEventListener('keyup', this.onKeyUp.bind(this))
 
+    // eventos mouse
+    document.addEventListener('mousedown', this.onMouseDown.bind(this))
+    document.addEventListener('mouseup', this.onMouseUp.bind(this))
+
     // mouse
     this.setupMouseLook()
 
     // mobile
     this.setupMobileLook()
+
     this.loadModel(scene)
+
+    this.setActiveSlot(this.trainer)
+    this.party.forEach((pokemon, index) => {
+      this.setPartySlot(index, pokemon)
+    })
+  }
+
+  setBarWidth(element, current, max) {
+    const percent = (current / max) * 100
+    element.style.width = `${percent}%`
+  }
+
+  setActiveSlot(entity) {
+    this.hudSlots.active.image.src = entity.image
+    this.hudSlots.active.level.textContent = `Lv.${entity.level}`
+
+    this.setBarWidth(this.hudSlots.active.hpBar, entity.hp, entity.maxHp)
+
+    this.hudSlots.active.hpText.textContent = `${entity.hp} / ${entity.maxHp}`
+
+    this.setBarWidth(
+      this.hudSlots.active.staminaBar,
+      entity.stamina,
+      entity.maxStamina,
+    )
+
+    this.hudSlots.active.staminaText.textContent = `${entity.stamina} / ${entity.maxStamina}`
+
+    const progress = entity.xp / entity.maxXp
+
+    const circumference = 289
+
+    this.hudSlots.active.xpRing.style.strokeDashoffset =
+      circumference - circumference * progress
+  }
+
+  setPartySlot(index, pokemon) {
+    const slot = this.hudSlots.party[index]
+    slot.root.innerHTML = `
+      <div id="party-slot-${index}-xp" class="absolute bottom-0 left-0 w-[${(pokemon.xp / pokemon.maxXp) * 100}%] h-[3px] bg-blue-400"></div>
+      <div id="party-slot-${index}-stamina" class="absolute bottom-[3px] left-0 w-[${(pokemon.stamina / pokemon.maxStamina) * 100}%] h-[3px] bg-cyan-400"></div>
+      <div id="party-slot-${index}-hp" class="absolute bottom-[6px] left-0 w-[${(pokemon.hp / pokemon.maxHp) * 100}%] h-[4px] bg-green-400"></div>
+
+      <img id="party-slot-${index}-image" src="${pokemon.image}" class="w-full h-full object-contain p-1"/>
+      <div id="party-slot-${index}-level" class="absolute top-1 right-1 text-[9px] font-bold text-white bg-black/60 px-1 rounded">${pokemon.level}</div>
+    `
   }
 
   async loadModel(scene) {
@@ -210,6 +371,18 @@ export class Player {
     this.actions.roll = this.mixer.clipAction(roll.animations[0])
     this.actions.roll.setLoop(LoopOnce, 1)
     this.actions.roll.clampWhenFinished = true
+
+    const cast = await loadFBX('/Poke/models/Male/animations/Throw.fbx')
+    this.actions.cast = this.mixer.clipAction(cast.animations[0])
+    this.actions.cast.setLoop(LoopOnce, 1)
+    this.actions.cast.clampWhenFinished = true
+    this.actions.cast.timeScale = 1.3
+
+    const point = await loadFBX('/Poke/models/Male/animations/Pointing.fbx')
+    this.actions.point = this.mixer.clipAction(point.animations[0])
+    this.actions.point.setLoop(LoopOnce, 1)
+    this.actions.point.clampWhenFinished = true
+    this.actions.point.timeScale = 2
 
     /*
      * DEFAULT
@@ -390,38 +563,48 @@ export class Player {
     )
 
     // ===== VELOCIDADE ANALÓGICA =====
-
-    // const speed = this.mobile ? this.runSpeed * strength : this.currentSpeed
-    // const move = direction.multiplyScalar(speed)
     const move = new Vector3()
+
+    this.currentSpeed = this.mobile
+      ? this.runSpeed * strength
+      : this.currentSpeed
 
     if (this.isDashing) {
       move.copy(this.dashVelocity).multiplyScalar(8)
     } else {
-      const speed = this.mobile ? this.runSpeed * strength : this.currentSpeed
-      move.copy(direction).multiplyScalar(speed)
+      move.copy(direction).multiplyScalar(this.currentSpeed)
     }
 
     const vel = this.body.linvel()
 
-    this.body.setLinvel(
-      {
-        x: move.x,
-        y: vel.y,
-        z: move.z,
-      },
-      true,
-    )
+    if (!this.isCasting && !this.isPointing) {
+      this.body.setLinvel(
+        {
+          x: move.x,
+          y: vel.y,
+          z: move.z,
+        },
+        true,
+      )
+    }
 
-    if (!this.isDashing && direction.lengthSq() > 0.0001 && this.model) {
-      const targetRotation = Math.atan2(direction.x, direction.z)
+    if (this.model) {
+      // CAST / POINT = direção da câmera
+      if (this.isCasting || this.isPointing) {
+        this.model.rotation.y = yaw
+      }
 
-      this.model.rotation.y = targetRotation
+      // MOVIMENTO NORMAL
+      else if (!this.isDashing && direction.lengthSq() > 0.0001) {
+        const targetRotation = Math.atan2(direction.x, direction.z)
+
+        this.model.rotation.y = targetRotation
+      }
     }
 
     // ===== SYNC =====
     const pos = this.body.translation()
-    // this.mesh.position.set(pos.x, pos.y, pos.z)
+    this.mesh.position.set(pos.x, pos.y, pos.z)
     if (this.model) {
       this.model.position.set(pos.x, pos.y - this.height / 2, pos.z)
     }
@@ -462,37 +645,123 @@ export class Player {
     document.getElementById('player-position').innerHTML = this.toString()
 
     const horizontalSpeed = Math.sqrt(vel.x * vel.x + vel.z * vel.z)
-    console.log(`SPEED: ${horizontalSpeed.toFixed(2)}`)
-
-    // const grounded = this.isOnGround()
-
-    // if (!grounded) {
-    //   this.playAnimation('falling')
-    // } else {
-    //   if (horizontalSpeed < 0.1) {
-    //     this.playAnimation('idle')
-    //   } else if (horizontalSpeed < this.runSpeed * 0.6) {
-    //     this.playAnimation('walk')
-    //   } else {
-    //     this.playAnimation('run')
-    //   }
-    // }
+    // console.log(`SPEED: ${horizontalSpeed.toFixed(2)}`)
 
     const grounded = this.isOnGround()
-
     const hasMovementInput = Math.abs(moveX) > 0.01 || Math.abs(moveZ) > 0.01
 
-    if (this.isDashing) {
+    if (this.isDashing || this.isCasting || this.isPointing) {
       // roll controla sozinho
     } else if (!grounded) {
       this.playAnimation('falling')
     } else if (!hasMovementInput) {
       this.playAnimation('idle')
-    } else if (this.currentSpeed === this.walkSpeed) {
-      this.playAnimation('walk')
-    } else {
+    } else if (this.currentSpeed > this.walkSpeed * 1.5) {
       this.playAnimation('run')
+    } else {
+      this.playAnimation('walk')
     }
+
+    // ===== CROSSHAIR RAYCAST =====
+
+    this.raycaster.setFromCamera(new Vector2(0, 0), this.camera)
+    this.raycaster.near = 0
+    this.raycaster.far = 30
+
+    const origin = this.raycaster.ray.origin
+    const directionRay = this.raycaster.ray.direction
+
+    const end = origin
+      .clone()
+      .add(directionRay.clone().multiplyScalar(this.raycaster.far))
+
+    this.rayLine.geometry.setFromPoints([origin, end])
+
+    const intersects = this.raycaster.intersectObjects(
+      this.scene.children,
+      true,
+    )
+
+    const hit = intersects.find(
+      (i) =>
+        i.object !== this.mesh &&
+        i.object !== this.model &&
+        i.object.name !== 'ground' &&
+        i.object.name !== 'grass',
+    )
+
+    if (hit) {
+      this.currentTargetPoint = hit.point.clone()
+      if (this.currentTarget !== hit.object) {
+        this.currentTarget = hit.object
+        console.log(hit.object.name)
+      }
+
+      Array.from(this.crosshairCenter.children).forEach((ch) => {
+        ch.classList.add('bg-red-500')
+      })
+    } else {
+      this.currentTarget = null
+      Array.from(this.crosshairCenter.children).forEach((ch) => {
+        ch.classList.remove('bg-red-500')
+      })
+    }
+
+    this.scene.traverse((obj) => {
+      if (!obj.userData.velocity) return
+
+      obj.position.add(
+        obj.userData.velocity.clone().multiplyScalar(obj.userData.speed),
+      )
+    })
+  }
+
+  spawnRock() {
+    const rock = new Mesh(
+      new DodecahedronGeometry(0.07, 0),
+      new MeshStandardMaterial({
+        color: 0x777777,
+      }),
+    )
+    rock.castShadow = true
+    rock.receiveShadow = true
+
+    /*
+     * POSIÇÃO INICIAL
+     */
+
+    const direction = new Vector3()
+    this.camera.getWorldDirection(direction)
+
+    const start = this.position.clone()
+    start.y += 1.2
+    start.add(direction.clone().multiplyScalar(0.8))
+
+    rock.position.copy(start)
+
+    /*
+     * ALVO
+     */
+    const targetPosition = this.currentTargetPoint.clone()
+
+    /*
+     * DIREÇÃO FINAL
+     */
+    const velocity = targetPosition.clone().sub(start)
+    rock.userData.velocity = velocity
+    rock.userData.speed = 0.06
+
+    this.scene.add(rock)
+    setTimeout(() => {
+      this.scene.remove(rock)
+      rock.geometry.dispose()
+
+      if (Array.isArray(rock.material)) {
+        rock.material.forEach((m) => m.dispose())
+      } else {
+        rock.material.dispose()
+      }
+    }, 1500)
   }
 
   isOnGround() {
@@ -506,7 +775,7 @@ export class Player {
 
     const ray = new this.rapier.Ray(rayOrigin, { x: 0, y: -3, z: 0 })
 
-    const hit = this.world.castRay(
+    const hit = this.physicsWorld.castRay(
       ray,
       0.2,
       true,
@@ -534,14 +803,14 @@ export class Player {
     )
   }
 
-  onDashFinished = (event) => {
-    if (event.action !== this.actions.roll) return
-    this.isDashing = false
-    this.mixer.removeEventListener('finished', this.onDashFinished)
+  onAnimationFinished = (event, action, control) => {
+    if (event.action !== this.actions[action]) return
+    this[control] = false
+    this.mixer.removeEventListener('finished', this.onAnimationFinished)
   }
 
   dash() {
-    if (this.isDashing) return
+    if (this.isDashing || this.isCasting || this.isPointing) return
     this.isDashing = true
 
     this.playAnimation('roll')
@@ -552,7 +821,44 @@ export class Player {
 
     this.dashVelocity.copy(forward).normalize()
 
-    this.mixer.addEventListener('finished', this.onDashFinished)
+    // this.mixer.addEventListener('finished', this.onDashFinished)
+    this.mixer.addEventListener('finished', (e) =>
+      this.onAnimationFinished(e, 'roll', 'isDashing'),
+    )
+  }
+
+  cast() {
+    if (
+      this.isDashing ||
+      this.isCasting ||
+      this.isPointing ||
+      !this.currentTarget
+    )
+      return
+
+    this.isCasting = true
+
+    this.playAnimation('cast')
+
+    this.mixer.addEventListener('finished', (e) =>
+      this.onAnimationFinished(e, 'cast', 'isCasting'),
+    )
+
+    setTimeout(() => {
+      this.spawnRock()
+    }, 250)
+  }
+
+  point() {
+    if (this.isDashing || this.isCasting || this.isPointing) return
+
+    this.isPointing = true
+
+    this.playAnimation('point')
+
+    this.mixer.addEventListener('finished', (e) =>
+      this.onAnimationFinished(e, 'point', 'isPointing'),
+    )
   }
 
   onKeyDown(event) {
@@ -584,6 +890,12 @@ export class Player {
       case 'ShiftLeft':
         this.currentSpeed = this.runSpeed
         break
+
+      case 'KeyQ':
+      case 'KeyE':
+      case 'KeyR':
+        this.point()
+        break
     }
   }
 
@@ -603,6 +915,29 @@ export class Player {
         this.currentSpeed = this.walkSpeed
         break
     }
+  }
+
+  onMouseDown(event) {
+    // console.log(event.button)
+
+    switch (event.button) {
+      case 0:
+        console.log('botão esquerdo')
+        this.cast()
+        break
+
+      case 1:
+        console.log('scroll')
+        break
+
+      case 2:
+        console.log('botão direito')
+        break
+    }
+  }
+
+  onMouseUp(event) {
+    // console.log(event.button)
   }
 
   toString() {
