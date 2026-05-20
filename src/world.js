@@ -109,7 +109,7 @@ export class World extends Group {
                 minHeight: 2,
                 maxHeight: 4,
               },
-              frequency: 0.001,
+              frequency: 0.002,
             },
             rocks: {
               frequency: 0.002,
@@ -137,31 +137,6 @@ export class World extends Group {
             },
           },
         },
-      },
-      trees: {
-        trunk: {
-          minHeight: 5,
-          maxHeight: 8,
-        },
-        canopy: {
-          minRadius: 3,
-          maxRadius: 3,
-          density: 0.7, // Vary between 0.0 and 1.0
-        },
-        frequency: 0.005,
-      },
-      grass: {
-        density: 1,
-
-        minHeight: 0.7,
-        maxHeight: 1.2,
-
-        patchCount: 80,
-
-        minPatchSize: 3,
-        maxPatchSize: 7,
-
-        minPatchDistance: 4,
       },
       clouds: {
         scale: 20,

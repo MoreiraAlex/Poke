@@ -1046,6 +1046,7 @@ export class WorldChunk extends Group {
 
       if (biome !== 'Desert') {
         leavesCount = this.generateTreeCanopy(
+          biomeData,
           matrix,
           leavesMesh,
           leavesCount,
@@ -1086,6 +1087,7 @@ export class WorldChunk extends Group {
   }
 
   generateTreeCanopy(
+    biomeData,
     matrix,
     leavesMesh,
     leavesCount,
@@ -1095,9 +1097,8 @@ export class WorldChunk extends Group {
     rng,
     maxLeaves,
   ) {
-    const minR = this.params.trees.canopy.minRadius
-
-    const maxR = this.params.trees.canopy.maxRadius
+    const minR = biomeData.trees.canopy.minRadius
+    const maxR = biomeData.trees.canopy.maxRadius
 
     const radius = Math.round(minR + (maxR - minR) * rng.random())
 
@@ -1109,7 +1110,7 @@ export class WorldChunk extends Group {
           }
 
           if (
-            rng.random() < this.params.trees.canopy.density &&
+            rng.random() < biomeData.trees.canopy.density &&
             leavesCount < maxLeaves
           ) {
             matrix.identity()

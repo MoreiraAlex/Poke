@@ -19,6 +19,7 @@ import { Player } from './player'
 import { World } from './world'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { blocks } from './blocks'
+import { NPC } from './npc'
 
 await RAPIER.init()
 const gravity = { x: 0, y: -50, z: 0 }
@@ -26,7 +27,7 @@ const physicsWorld = new RAPIER.World(gravity)
 
 // UI Setup
 const stats = new Stats()
-// document.body.appendChild(stats.dom)
+document.body.appendChild(stats.dom)
 
 // Renderer setup
 const renderer = new WebGLRenderer()
@@ -94,6 +95,7 @@ function setupLights() {
   scene.add(ambient)
 }
 
+let npc = null
 // Render loop
 function update(time) {
   let fog = null
@@ -105,6 +107,15 @@ function update(time) {
 
     player.update(delta)
     world.update(player)
+    if (npc) {
+      npc.update(delta, player.camera)
+
+      if (npc.dead) {
+        npc = null
+      }
+    } else {
+      // npc = new NPC(scene, RAPIER, physicsWorld, new Vector3(5, 32, 5), player)
+    }
 
     if (world.isUnderwater) {
       fog = new FogExp2(0x2d6cdf, 0.05)
@@ -132,10 +143,11 @@ function update(time) {
     shader.uniforms.uTime.value = performance.now() * 0.002
   }
 
-  renderer.render(
-    scene,
-    player.controls.isLocked || player.isMobile ? player.camera : orbitCamera,
-  )
+  // renderer.render(
+  //   scene,
+  //   player.controls.isLocked || player.isMobile ? player.camera : orbitCamera,
+  // )
+  renderer.render(scene, player.camera)
   stats.update()
 }
 

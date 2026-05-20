@@ -3,7 +3,6 @@ import {
   BufferGeometry,
   CapsuleGeometry,
   DodecahedronGeometry,
-  DoubleSide,
   Line,
   LineBasicMaterial,
   LoopOnce,
@@ -19,12 +18,16 @@ import {
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js'
 import { MobileControls } from './mobileControls'
 import { loadFBX, loadTexture } from './utils/loader'
+import { RockProjectile } from './rockProjectile'
 
 export class Player {
   constructor(scene, rapier, physicsWorld) {
     this.scene = scene
     this.rapier = rapier
     this.physicsWorld = physicsWorld
+
+    this.cameraDistance = 6
+    this.cameraDistanceTarget = 6
 
     this.raycaster = new Raycaster()
     this.rayLine = new Line(
@@ -43,17 +46,22 @@ export class Player {
 
     this.currentTarget = null
 
+    this.projectiles = []
+
     this.hudSlots = {
       active: {
         image: document.getElementById('active-slot-image'),
         level: document.getElementById('active-slot-level'),
 
-        hpBar: document.getElementById('active-slot-hp-bar'),
-        hpText: document.getElementById('active-slot-hp-text'),
+        hp: {
+          bar: document.getElementById('active-slot-hp-bar'),
+          text: document.getElementById('active-slot-hp-text'),
+        },
 
-        staminaBar: document.getElementById('active-slot-stamina-bar'),
-        staminaText: document.getElementById('active-slot-stamina-text'),
-
+        stamina: {
+          bar: document.getElementById('active-slot-stamina-bar'),
+          text: document.getElementById('active-slot-stamina-text'),
+        },
         xpRing: document.getElementById('active-slot-xp-ring'),
       },
 
@@ -87,15 +95,31 @@ export class Player {
       ],
     }
 
+    this.staminaRegen = {
+      delay: 2, // segundos até começar regenerar
+      timer: 0,
+    }
+
+    this.hpRegen = {
+      delay: 5, // segundos até começar regenerar
+      timer: 0,
+    }
+
     this.trainer = {
       name: 'Ash',
       level: 1,
-      hp: 100,
-      maxHp: 100,
-      stamina: 100,
-      maxStamina: 100,
-      xp: 0,
-      maxXp: 1000,
+      hp: {
+        curent: 100,
+        max: 100,
+      },
+      stamina: {
+        curent: 100,
+        max: 100,
+      },
+      xp: {
+        curent: 100,
+        max: 1000,
+      },
       image: 'https://play.pokemonshowdown.com/sprites/trainers/ash.png',
     }
 
@@ -227,6 +251,7 @@ export class Player {
     // eventos mouse
     document.addEventListener('mousedown', this.onMouseDown.bind(this))
     document.addEventListener('mouseup', this.onMouseUp.bind(this))
+    document.addEventListener('wheel', this.onMouseWheel.bind(this))
 
     // mouse
     this.setupMouseLook()
@@ -251,19 +276,23 @@ export class Player {
     this.hudSlots.active.image.src = entity.image
     this.hudSlots.active.level.textContent = `Lv.${entity.level}`
 
-    this.setBarWidth(this.hudSlots.active.hpBar, entity.hp, entity.maxHp)
-
-    this.hudSlots.active.hpText.textContent = `${entity.hp} / ${entity.maxHp}`
-
     this.setBarWidth(
-      this.hudSlots.active.staminaBar,
-      entity.stamina,
-      entity.maxStamina,
+      this.hudSlots.active.hp.bar,
+      entity.hp.curent,
+      entity.hp.max,
     )
 
-    this.hudSlots.active.staminaText.textContent = `${entity.stamina} / ${entity.maxStamina}`
+    this.hudSlots.active.hp.text.textContent = `${entity.hp.curent} / ${entity.hp.max}`
 
-    const progress = entity.xp / entity.maxXp
+    this.setBarWidth(
+      this.hudSlots.active.stamina.bar,
+      entity.stamina.curent,
+      entity.stamina.max,
+    )
+
+    this.hudSlots.active.stamina.text.textContent = `${entity.stamina.curent} / ${entity.stamina.max}`
+
+    const progress = entity.xp.curent / entity.xp.max
 
     const circumference = 289
 
@@ -322,6 +351,7 @@ export class Player {
     this.model.scale.setScalar(0.01)
 
     this.model.traverse((obj) => {
+      obj.userData.entity = this
       if (!obj.isMesh) return
 
       obj.castShadow = true
@@ -429,7 +459,8 @@ export class Player {
       this.mouse.x -= e.movementX * 0.002
       this.mouse.y -= e.movementY * 0.002
 
-      this.mouse.y = Math.max(-0.5, Math.min(0.5, this.mouse.y))
+      // this.mouse.y = Math.max(-0.5, Math.min(0.5, this.mouse.y))
+      this.mouse.y = Math.max(-0.15, Math.min(0.15, this.mouse.y))
     })
   }
 
@@ -514,6 +545,8 @@ export class Player {
     if (this.mixer) {
       this.mixer.update(delta)
     }
+
+    this.updateStatus()
 
     if (!this.isMobile && !this.controls.isLocked) return
 
@@ -609,36 +642,100 @@ export class Player {
       this.model.position.set(pos.x, pos.y - this.height / 2, pos.z)
     }
 
-    // ===== CAMERA SYSTEM =====
-    const distance = 2.2
-    const height = 1.55
-    const shoulderOffset = 0
+    // // ===== CAMERA SYSTEM =====
+    // const distance = 2.2
+    // const height = 1.55
+    // const shoulderOffset = 0
 
+    // const target = new Vector3(
+    //   this.position.x,
+    //   this.position.y + height,
+    //   this.position.z,
+    // )
+
+    // const dir = new Vector3(
+    //   Math.sin(yaw) * Math.cos(pitch),
+    //   Math.sin(pitch),
+    //   Math.cos(yaw) * Math.cos(pitch),
+    // )
+
+    // // posição atrás do player
+    // const cameraPos = target.clone().sub(dir.clone().multiplyScalar(distance))
+
+    // // offset ombro
+    // const up = new Vector3(0, 1, 0)
+    // const right = new Vector3().crossVectors(dir, up).normalize()
+    // cameraPos.add(right.multiplyScalar(shoulderOffset))
+
+    // // suavização
+    // this.camera.position.lerp(cameraPos, 0.5)
+
+    // // look target
+    // const lookTarget = target.clone().add(dir.clone().multiplyScalar(10))
+    // this.camera.lookAt(lookTarget)
+
+    /*
+     * CAMERA STYLE
+     * MMORPG / FOREVER
+     */
+
+    /*
+     * CAMERA STYLE
+     * MMORPG / FOREVER
+     */
+
+    /*
+     * smooth zoom
+     */
+    this.cameraDistance +=
+      (this.cameraDistanceTarget - this.cameraDistance) * 0.08
+
+    const zoomAlpha = (this.cameraDistance - 2) / (12 - 2)
+
+    const distance = this.cameraDistance
+
+    const height = 0.6 + zoomAlpha * 2.5
+    const cameraTilt = 0 - zoomAlpha * 0.55
+
+    this.camera.fov = 55 + zoomAlpha * 20
+    this.camera.updateProjectionMatrix()
+
+    /*
+     * player focus
+     */
     const target = new Vector3(
       this.position.x,
       this.position.y + height,
       this.position.z,
     )
 
-    const dir = new Vector3(
-      Math.sin(yaw) * Math.cos(pitch),
-      Math.sin(pitch),
-      Math.cos(yaw) * Math.cos(pitch),
-    )
+    /*
+     * apenas rotação horizontal
+     */
+    const cameraRotation = yaw
 
-    // posição atrás do player
+    const dir = new Vector3(
+      Math.sin(cameraRotation),
+      cameraTilt,
+      Math.cos(cameraRotation),
+    ).normalize()
+
+    /*
+     * posição da câmera
+     */
     const cameraPos = target.clone().sub(dir.clone().multiplyScalar(distance))
 
-    // offset ombro
-    const up = new Vector3(0, 1, 0)
-    const right = new Vector3().crossVectors(dir, up).normalize()
-    cameraPos.add(right.multiplyScalar(shoulderOffset))
+    /*
+     * suavização
+     */
+    this.camera.position.lerp(cameraPos, 0.12)
 
-    // suavização
-    this.camera.position.lerp(cameraPos, 0.5)
+    /*
+     * olha pro player
+     */
+    const lookTarget = target.clone()
+    lookTarget.y += zoomAlpha * 1.5
 
-    // look target
-    const lookTarget = target.clone().add(dir.clone().multiplyScalar(10))
     this.camera.lookAt(lookTarget)
 
     // ===== DEBUG =====
@@ -662,14 +759,31 @@ export class Player {
       this.playAnimation('walk')
     }
 
+    this.updateHp(delta)
+    this.updateStamina(delta)
+
     // ===== CROSSHAIR RAYCAST =====
 
-    this.raycaster.setFromCamera(new Vector2(0, 0), this.camera)
-    this.raycaster.near = 0
-    this.raycaster.far = 30
+    // this.raycaster.setFromCamera(new Vector2(0, 0), this.camera)
+    // this.raycaster.near = 0
+    // this.raycaster.far = 30
 
-    const origin = this.raycaster.ray.origin
-    const directionRay = this.raycaster.ray.direction
+    // const origin = this.raycaster.ray.origin
+    // const directionRay = this.raycaster.ray.direction
+
+    const origin = this.position.clone()
+    origin.y += 1.3
+
+    const directionRay = new Vector3(
+      Math.sin(this.mouse.x),
+      0,
+      Math.cos(this.mouse.x),
+    ).normalize()
+
+    this.raycaster.set(origin, directionRay)
+
+    this.raycaster.near = 0
+    this.raycaster.far = 15
 
     const end = origin
       .clone()
@@ -694,7 +808,7 @@ export class Player {
       this.currentTargetPoint = hit.point.clone()
       if (this.currentTarget !== hit.object) {
         this.currentTarget = hit.object
-        console.log(hit.object.name)
+        // console.log(hit.object.name)
       }
 
       Array.from(this.crosshairCenter.children).forEach((ch) => {
@@ -702,66 +816,22 @@ export class Player {
       })
     } else {
       this.currentTarget = null
+      this.currentTargetPoint = null
+
       Array.from(this.crosshairCenter.children).forEach((ch) => {
         ch.classList.remove('bg-red-500')
       })
     }
 
-    this.scene.traverse((obj) => {
-      if (!obj.userData.velocity) return
+    // this.scene.traverse((obj) => {
+    //   if (!obj.userData.velocity) return
 
-      obj.position.add(
-        obj.userData.velocity.clone().multiplyScalar(obj.userData.speed),
-      )
-    })
-  }
+    //   obj.position.add(
+    //     obj.userData.velocity.clone().multiplyScalar(obj.userData.speed),
+    //   )
+    // })
 
-  spawnRock() {
-    const rock = new Mesh(
-      new DodecahedronGeometry(0.07, 0),
-      new MeshStandardMaterial({
-        color: 0x777777,
-      }),
-    )
-    rock.castShadow = true
-    rock.receiveShadow = true
-
-    /*
-     * POSIÇÃO INICIAL
-     */
-
-    const direction = new Vector3()
-    this.camera.getWorldDirection(direction)
-
-    const start = this.position.clone()
-    start.y += 1.2
-    start.add(direction.clone().multiplyScalar(0.8))
-
-    rock.position.copy(start)
-
-    /*
-     * ALVO
-     */
-    const targetPosition = this.currentTargetPoint.clone()
-
-    /*
-     * DIREÇÃO FINAL
-     */
-    const velocity = targetPosition.clone().sub(start)
-    rock.userData.velocity = velocity
-    rock.userData.speed = 0.06
-
-    this.scene.add(rock)
-    setTimeout(() => {
-      this.scene.remove(rock)
-      rock.geometry.dispose()
-
-      if (Array.isArray(rock.material)) {
-        rock.material.forEach((m) => m.dispose())
-      } else {
-        rock.material.dispose()
-      }
-    }, 1500)
+    this.projectiles.forEach((p) => p.update(delta))
   }
 
   isOnGround() {
@@ -809,9 +879,78 @@ export class Player {
     this.mixer.removeEventListener('finished', this.onAnimationFinished)
   }
 
+  updateHp(delta) {
+    const hp = this.trainer.hp
+    if (hp.curent >= hp.max) return
+
+    this.hpRegen.timer += delta
+
+    if (this.hpRegen.timer < this.hpRegen.delay) return
+
+    // 0.15% da hp máxima por segundo
+    // const regenSpeed = hp.max * 0.0015
+    const regenSpeed = hp.max * 0.1
+
+    hp.curent += regenSpeed * delta
+    hp.curent = Math.min(hp.curent, hp.max)
+
+    this.hudSlots.active.hp.text.textContent = `${Math.floor(hp.curent)} / ${hp.max}`
+    this.setBarWidth(this.hudSlots.active.hp.bar, hp.curent, hp.max)
+  }
+
+  updateStamina(delta) {
+    const stamina = this.trainer.stamina
+    if (stamina.curent >= stamina.max) return
+
+    this.staminaRegen.timer += delta
+
+    if (this.staminaRegen.timer < this.staminaRegen.delay) return
+
+    // 45% da stamina máxima por segundo
+    const regenSpeed = stamina.max * 0.45
+
+    stamina.curent += regenSpeed * delta
+    stamina.curent = Math.min(stamina.curent, stamina.max)
+
+    this.hudSlots.active.stamina.text.textContent = `${Math.floor(stamina.curent)} / ${stamina.max}`
+    this.setBarWidth(
+      this.hudSlots.active.stamina.bar,
+      stamina.curent,
+      stamina.max,
+    )
+  }
+
+  updateStatus() {
+    this.updateActiveStatus('hp', this.trainer.hp.curent)
+    this.updateActiveStatus('stamina', this.trainer.stamina.curent)
+  }
+
+  updateActiveStatus(status, value) {
+    this.trainer[status].curent = value
+
+    this.hudSlots.active[status].text.textContent =
+      `${Math.floor(this.trainer[status].curent)} / ${this.trainer[status].max}`
+
+    this.setBarWidth(
+      this.hudSlots.active[status].bar,
+      this.trainer[status].curent,
+      this.trainer[status].max,
+    )
+  }
+
   dash() {
-    if (this.isDashing || this.isCasting || this.isPointing) return
+    if (
+      this.isDashing ||
+      this.isCasting ||
+      this.isPointing ||
+      this.trainer.stamina.curent < 20
+    )
+      return
     this.isDashing = true
+
+    // impede negativo
+    this.trainer.stamina.curent = Math.max(0, this.trainer.stamina.curent - 20)
+    this.staminaRegen.timer = 0
 
     this.playAnimation('roll')
 
@@ -832,11 +971,15 @@ export class Player {
       this.isDashing ||
       this.isCasting ||
       this.isPointing ||
-      !this.currentTarget
+      // !this.currentTarget ||
+      this.trainer.stamina.curent < 5
     )
       return
-
     this.isCasting = true
+
+    // impede negativo
+    this.trainer.stamina.curent = Math.max(0, this.trainer.stamina.curent - 5)
+    this.staminaRegen.timer = 0
 
     this.playAnimation('cast')
 
@@ -844,8 +987,67 @@ export class Player {
       this.onAnimationFinished(e, 'cast', 'isCasting'),
     )
 
+    // setTimeout(() => {
+    //   const direction = new Vector3()
+    //   this.camera.getWorldDirection(direction)
+
+    //   const start = this.position.clone()
+    //   start.y += 1.2
+    //   start.add(direction.clone().multiplyScalar(0.8))
+
+    //   // const direction = this.currentTargetPoint.clone().sub(start).normalize()
+
+    //   const rock = new RockProjectile({
+    //     scene: this.scene,
+    //     start,
+    //     direction,
+    //   })
+
+    //   this.projectiles.push(rock)
+    // }, 250)
+
     setTimeout(() => {
-      this.spawnRock()
+      /*
+       * START
+       */
+      const start = this.position.clone()
+      start.y += 1.2
+
+      /*
+       * TARGET
+       */
+      let target
+
+      if (this.currentTargetPoint) {
+        target = this.currentTargetPoint.clone()
+      } else {
+        /*
+         * fallback = fim do raycast
+         */
+        const directionRay = this.raycaster.ray.direction
+
+        target = this.raycaster.ray.origin
+          .clone()
+          .add(directionRay.clone().multiplyScalar(30))
+      }
+
+      /*
+       * DIREÇÃO REAL
+       */
+      const direction = target.clone().sub(start).normalize()
+
+      /*
+       * offset inicial
+       */
+      start.add(direction.clone().multiplyScalar(0.8))
+
+      const rock = new RockProjectile({
+        scene: this.scene,
+        start,
+        direction,
+      })
+
+      this.projectiles.push(rock)
     }, 250)
   }
 
@@ -918,26 +1120,44 @@ export class Player {
   }
 
   onMouseDown(event) {
-    // console.log(event.button)
-
     switch (event.button) {
       case 0:
-        console.log('botão esquerdo')
         this.cast()
         break
 
       case 1:
-        console.log('scroll')
+        this.cameraDistance -= 1
         break
 
       case 2:
-        console.log('botão direito')
         break
     }
   }
 
-  onMouseUp(event) {
-    // console.log(event.button)
+  onMouseUp(event) {}
+
+  onMouseWheel(event) {
+    this.cameraDistanceTarget += event.deltaY * 0.01
+    this.cameraDistanceTarget = Math.max(
+      4,
+      Math.min(12, this.cameraDistanceTarget),
+    )
+  }
+
+  takeDamage(value) {
+    this.trainer.hp.curent -= value
+    this.trainer.hp.curent = Math.max(0, this.trainer.hp.curent)
+
+    console.log('apanhou')
+    this.hpRegen.timer = 0
+
+    /*
+     * DEAD
+     */
+    if (this.trainer.hp.curent <= 0) {
+      // this.destroy()
+      console.log('morreu')
+    }
   }
 
   toString() {
