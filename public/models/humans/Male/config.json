@@ -1,0 +1,28 @@
+{
+    "model": "/Poke/models/humans/Male/Model.fbx",
+    "animations": {
+        "idle": "/Poke/models/humans/Male/animations/Idle.fbx",
+        "walk": "/Poke/models/humans/Male/animations/Walking.fbx",
+        "run": "/Poke/models/humans/Male/animations/Run.fbx",
+        "roll": "/Poke/models/humans/Male/animations/Roll.fbx",
+        "cast": "/Poke/models/humans/Male/animations/Attack.fbx"
+    },
+    "alphaMap":"/Poke/models/humans/Male/textures/chara_d_alpha.png",
+    "textures": {
+        "tr0001_00_faceSkin": "/Poke/models/humans/Male/textures/tr0001_00_skin_col_99.png",
+        "tr0001_00_hairSkin": "/Poke/models/humans/Male/textures/tr0001_00_hair_col_00_01.png",
+        "tr0001_00_capSkin": "/Poke/models/humans/Male/textures/tr0001_00_cap_col_01.png",
+        "tr0001_00_skinSkin": "/Poke/models/humans/Male/textures/tr0001_00_skin_col_99.png",
+        "tr0001_00_topsSkin": "/Poke/models/humans/Male/textures/tr0001_00_tops_col_01.png",
+        "tr0001_00_pupilSkin": "/Poke/models/humans/Male/textures/tr0001_00_eye_col_00_01.png",
+        "tr0001_00_bottomsSkin": "/Poke/models/humans/Male/textures/tr0001_00_bottoms_col_01.png",
+        "tr0001_00_shoesSkin": "/Poke/models/humans/Male/textures/tr0001_00_shoes_col_01.png",
+        "tr0001_00_bagSkin": "/Poke/models/humans/Male/textures/tr0001_00_bag_col_01.png"
+    },
+     "params": {
+        "scale": 0.0115,
+        "radius": 0.3,
+        "height": 1.5,
+        "dashSpeed": 15
+    }
+}

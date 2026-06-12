@@ -2,17 +2,25 @@ import { Group } from 'three'
 import { WorldChunk } from './worldChunk'
 
 export class World extends Group {
-  constructor(seed = 0, rapier, physicsWorld) {
+  constructor(seed = 0, rapier, physicsWorld, scene, assetManager) {
     super()
     this.rapier = rapier
     this.physicsWorld = physicsWorld
+    this.scene = scene
+    this.assetManager = assetManager
+
+    this.chunkId = 0
+
+    this.terrainMap = []
+    this.resources = []
+    this.entities = []
+    this.effects = []
 
     this.asyncLoading = true
-    this.drawDistance = 2
-    this.seed = seed
-    this.chunkSize = { width: 24, height: 64 }
+    this.drawDistance = 1
+    this.chunkSize = { width: 32, height: 64 }
     this.params = {
-      seed: 0,
+      seed,
       terrain: {
         scale: 100,
         magnitude: 4,
@@ -145,9 +153,10 @@ export class World extends Group {
     }
   }
 
-  update(player) {
+  update(player, delta) {
     this.isUnderwater =
-      player.camera.position.y < this.params.terrain.waterOffset
+      player.cameraController.camera.position.y <
+      this.params.terrain.waterOffset
 
     const visibleChunks = this.getVisibleChunks(player)
     const chunksToAdd = this.getChunksToAdd(visibleChunks)
@@ -155,6 +164,36 @@ export class World extends Group {
 
     for (const chunk of chunksToAdd) {
       this.generateChunk(chunk.x, chunk.z)
+    }
+
+    // this.entities = this.entities.filter((p) => p.alive)
+
+    for (const effect of this.effects) {
+      effect.userData.life -= delta
+
+      /*
+       * MOVE
+       */
+      effect.position.add(
+        effect.userData.velocity.clone().multiplyScalar(delta),
+      )
+
+      /*
+       * GRAVITY
+       */
+      effect.userData.velocity.y -= effect.gravity * delta
+
+      /*
+       * SHRINK
+       */
+      effect.scale.multiplyScalar(effect.shrink)
+
+      /*
+       * REMOVE
+       */
+      if (effect.userData.life <= 0) {
+        this.scene.remove(effect)
+      }
     }
   }
 
@@ -218,24 +257,43 @@ export class World extends Group {
   }
 
   generateChunk(x, z) {
+    this.chunkId++
+
     const chunk = new WorldChunk(
       this.chunkSize,
       this.params,
       this.rapier,
       this.physicsWorld,
+      this.terrainMap,
+      this.resources,
+      this.chunkId,
+      this.scene,
+      this.assetManager,
     )
     chunk.position.set(x * this.chunkSize.width, 0, z * this.chunkSize.width)
     chunk.userData = { x, z }
 
+    // if (this.asyncLoading) {
+    //   // eslint-disable-next-line no-undef
+    //   requestIdleCallback(chunk.generate.bind(chunk), { timeout: 1000 })
+    // } else {
+    //   chunk.generate()
+    // }
+
     if (this.asyncLoading) {
       // eslint-disable-next-line no-undef
-      requestIdleCallback(chunk.generate.bind(chunk), { timeout: 1000 })
+      requestIdleCallback(
+        () => {
+          chunk.generate()
+          this.entities.push(...chunk.entities)
+        },
+        { timeout: 1000 },
+      )
     } else {
       chunk.generate()
+      this.entities.push(...chunk.entities)
     }
-    // chunk.generate()
-    // this.chunk = chunk
-    // this.water = chunk.water
+
     this.add(chunk)
   }
 
@@ -249,6 +307,11 @@ export class World extends Group {
           this.params,
           this.rapier,
           this.physicsWorld,
+          this.terrainMap,
+          this.resources,
+          this.chunkId,
+          this.scene,
+          this.assetManager,
         )
         chunk.position.set(
           x * this.chunkSize.width,
@@ -257,6 +320,7 @@ export class World extends Group {
         )
         chunk.generate()
         chunk.userData = { x, z }
+        this.entities.push(...chunk.entities)
         this.add(chunk)
       }
     }
@@ -295,6 +359,7 @@ export class World extends Group {
   }
 
   disposeChunks() {
+    this.entities = []
     this.traverse((chunk) => {
       if (chunk.disposeInstances) chunk.disposeInstances()
     })

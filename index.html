@@ -77,7 +77,9 @@
              overflow-hidden
              relative">
 
-        <img src="https://picsum.photos/300" class="w-full h-full object-cover opacity-60" />
+        <!-- <img src="https://picsum.photos/300" class="w-full h-full object-cover opacity-60" /> -->
+         <!-- <canvas id="minimap"></canvas> -->
+         <img id="minimap" class="w-full h-full object-cover opacity-80" />
 
         <!-- PLAYER -->
         <div class="absolute left-1/2 top-1/2
@@ -89,107 +91,212 @@
 
     </div>
 
-  </div>
+    <div id="target-slots" class="flex flex-col gap-2 absolute top-1/3 right-4"></div>
 
-  <div id="mobile-controls" class="fixed inset-0 z-[999] touch-none invisible">
+    <!-- ACTION BUTTONS -->
+    <div id="action-buttons" class="absolute right-8 bottom-8
+      w-[260px] h-[260px]">
 
-    <!-- LEFT SIDE -->
-    <div id="movement-zone" class="absolute left-0 top-0 w-1/2 h-full">
+      <!-- MAIN -->
+      <button id="skill-main" 
+        class="
+          absolute right-0 bottom-0
+          w-[110px] h-[110px]
+          rounded-full
+          bg-white/10
+          text-white text-4xl font-bold
+          backdrop-blur-sm
+          active:scale-95
+          pointer-events-auto
+        "
+      ></button>
 
-      <div id="joystick-base" class="absolute w-[140px] h-[140px] rounded-full
-                bg-white/10 border-2 border-white/20
-                backdrop-blur-sm hidden pointer-events-none">
-        <div id="joystick-stick" class="absolute left-1/2 top-1/2
-                  w-16 h-16 rounded-full
-                  -translate-x-1/2 -translate-y-1/2
-                  bg-white/35"></div>
-      </div>
-
-    </div>
-
-    <!-- RIGHT SIDE -->
-    <div id="camera-zone" class="absolute right-0 top-0 w-1/2 h-full">
-
-      <!-- ACTION BUTTONS -->
-      <div id="action-buttons" class="absolute right-8 bottom-8
-         w-[260px] h-[260px]">
-
-        <!-- MAIN -->
-        <button id="attack-btn" class="absolute right-0 bottom-0
-           w-[110px] h-[110px]
-           rounded-full
-           bg-white/20
-           text-white text-4xl font-bold
-           backdrop-blur-sm
-           active:scale-95
-           pointer-events-auto">
-          X
-        </button>
-
-        <!-- TOP -->
-        <button id="jump-btn" class="absolute right-[70px] bottom-[120px]
-           w-[72px] h-[72px]
-           rounded-full
-           bg-white/20
-           text-white text-2xl font-bold
-           backdrop-blur-sm
-           active:scale-95
-           pointer-events-auto">
-          A
-        </button>
-
-        <!-- LEFT -->
-        <button id="roll-btn" class="absolute right-[120px] bottom-[40px]
-           w-[72px] h-[72px]
-           rounded-full
-           bg-white/20
-           text-white text-2xl font-bold
-           backdrop-blur-sm
-           active:scale-95
-           pointer-events-auto">
-          B
-        </button>
-
-        <!-- RIGHT -->
-        <button id="extra-btn" class="absolute right-[120px] bottom-[150px]
-           w-[60px] h-[60px]
-           rounded-full
-           bg-white/15
-           text-white text-xl font-bold
-           backdrop-blur-sm
-           active:scale-95
-           pointer-events-auto">
-          Y
-        </button>
-
-      </div>
-
-    </div>
-
-  </div>
-
-  <!-- CROSSHAIR -->
-  <div id="crosshair" class="fixed left-1/2 top-1/2 z-[1000] -translate-x-1/2 -translate-y-1/2 pointer-events-none">
-    <div class="relative w-6 h-6">
       <!-- TOP -->
-      <div class="absolute left-1/2 top-0 w-[2px] h-2 bg-white/80 -translate-x-1/2 rounded-full"></div>
-      <!-- BOTTOM -->
-      <div class="absolute left-1/2 bottom-0 w-[2px] h-2 bg-white/80 -translate-x-1/2 rounded-full"></div>
+      <button id="skill-first" class="absolute right-[20px] bottom-[120px]
+        w-[72px] h-[72px]
+        rounded-full
+        bg-white/10
+        text-white text-2xl font-bold
+        backdrop-blur-sm
+        active:scale-95
+        pointer-events-auto">
+      </button>
+
       <!-- LEFT -->
-      <div class="absolute left-0 top-1/2 w-2 h-[2px] bg-white/80 -translate-y-1/2 rounded-full"></div>
-      <!-- RIGHT -->
-      <div class="absolute right-0 top-1/2 w-2 h-[2px] bg-white/80 -translate-y-1/2 rounded-full"></div>
-      <!-- CENTER -->
-      <div class="absolute left-1/2 top-1/2 w-[4px] h-[4px] bg-white rounded-full -translate-x-1/2 -translate-y-1/2"></div>
+      <button id="skill-second" class="absolute right-[100px] bottom-[80px]
+        w-[72px] h-[72px]
+        rounded-full
+        bg-white/10
+        text-white text-2xl font-bold
+        backdrop-blur-sm
+        active:scale-95
+        pointer-events-auto">
+      </button>
+
+      <button id="skill-third" class="absolute right-[120px] bottom-0
+        w-[72px] h-[72px]
+        rounded-full
+        bg-white/10
+        text-white text-2xl font-bold
+        backdrop-blur-sm
+        active:scale-95
+        pointer-events-auto">
+      </button>
     </div>
   </div>
+
+  <div
+    id="menu-container"
+    class="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm touch-none hidden"
+  >
+    <!-- WINDOW -->
+    <div
+      class="w-[900px] h-[600px]
+            rounded-3xl
+            border border-white/10
+            bg-[#1b1b1f]/95
+            shadow-2xl
+            overflow-hidden
+            flex"
+    >
+      <!-- LEFT -->
+      <div class="w-[260px] border-r border-white/10 p-5 flex flex-col">
+        <!-- PLAYER -->
+        <div
+          class="rounded-2xl bg-black/30 border border-white/10 p-4 mb-4"
+        >
+          <div class="flex items-center gap-4">
+            <img
+              src="https://play.pokemonshowdown.com/sprites/trainers/ash.png"
+              class="w-20 h-20 rounded-xl object-cover bg-black/40"
+            />
+
+            <div>
+              <h2 class="text-white text-xl font-bold">Alex</h2>
+              <p class="text-zinc-400 text-sm">Level 24</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATS -->
+        <div
+          class="rounded-2xl bg-black/30 border border-white/10 p-4 space-y-4"
+        >
+          <div>
+            <div class="flex justify-between text-sm text-zinc-300 mb-1">
+              <span>HP</span>
+              <span>82 / 100</span>
+            </div>
+
+            <div class="h-3 rounded-full bg-black/40 overflow-hidden">
+              <div class="h-full w-[82%] bg-red-500"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm text-zinc-300 mb-1">
+              <span>Stamina</span>
+              <span>64 / 100</span>
+            </div>
+
+            <div class="h-3 rounded-full bg-black/40 overflow-hidden">
+              <div class="h-full w-[64%] bg-yellow-400"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm text-zinc-300 mb-1">
+              <span>XP</span>
+              <span>420 / 1000</span>
+            </div>
+
+            <div class="h-3 rounded-full bg-black/40 overflow-hidden">
+              <div class="h-full w-[42%] bg-green-400"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GOLD -->
+        <div
+          class="mt-auto rounded-2xl bg-yellow-500/10 border border-yellow-400/20 p-4"
+        >
+          <p class="text-yellow-300 text-sm">Gold</p>
+          <h2 class="text-3xl font-bold text-white">0</h2>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="flex-1 p-5 flex flex-col">
+        <!-- HEADER -->
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h1 class="text-3xl font-bold text-white">Inventário</h1>
+            <p class="text-zinc-400 text-sm">
+              Manage your resources and items
+            </p>
+          </div>
+        </div>
+
+        <!-- EQUIPAMENTOS -->
+        <div
+          class="mb-5 rounded-2xl bg-black/30 border border-white/10 p-4"
+        >
+          <h2 class="text-white font-semibold mb-3">
+            Equipamentos
+          </h2>
+
+          <div class="flex-1 grid grid-cols-4 gap-3 overflow-y-auto pr-1">
+            <div id="equip-slot-0" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+            <div id="equip-slot-1" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+            <div id="equip-slot-2" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+            <div id="equip-slot-3" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          </div>
+        </div>
+
+        <!-- GRID -->
+        <div
+          class="flex-1 grid grid-cols-6 gap-3 overflow-y-auto pr-1"
+        >
+          <!-- SLOT -->
+          <div id="inventory-slot-0" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-1" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-2" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-3" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-4" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-5" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          
+          <div id="inventory-slot-6" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-7" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-8" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-9" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-10" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-11" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+
+          <div id="inventory-slot-12" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-13" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-14" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-15" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-16" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          <div id="inventory-slot-17" class="aspect-square rounded-2xl bg-black/20 border border-dashed border-white/10"></div>
+          
+          <div id="inventory-item-popup" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  
+
 
   <div id="info" class="absolute right-0 bottom-0 m-2
             text-white text-2xl font-sans">
-    <div id="player-position"></div>
+    <div id="player-info"></div>
+    <div id="target-info"></div>
   </div>
-
   <script type="module" src="./src/main.js"></script>
   </body>
 
 </html>
+
+

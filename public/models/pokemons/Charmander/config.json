@@ -1,0 +1,22 @@
+{
+    "model": "/Poke/models/pokemons/Charmander/Model.fbx",
+    "animations": {
+        "idle": "/Poke/models/pokemons/Charmander/animations/Idle.fbx",
+        "walk": "/Poke/models/pokemons/Charmander/animations/Walking.fbx",
+        "run": "/Poke/models/pokemons/Charmander/animations/Run.fbx"
+    },
+    "textures": {
+        "Charmander": [
+            "/Poke/models/pokemons/Charmander/textures/pm0004_00_Eye1.png", 
+            "/Poke/models/pokemons/Charmander/textures/pm0004_00_Body1.png",
+            "/Poke/models/pokemons/Charmander/textures/pm0004_00_FireCoreA2.png", 
+            "/Poke/models/pokemons/Charmander/textures/pm0004_00_FireStenA2.png"  
+        ]
+    },
+    "params": {
+        "scale": 0.004,
+        "radius": 0.2,
+        "height": 0.6,
+        "dashSpeed": 15
+    }
+}

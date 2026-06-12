@@ -22,7 +22,8 @@ function loadTexture(path) {
 
 export const textures = {
   dirt: loadTexture('/Poke/textures/dirt.png'),
-  grass: loadTexture('/Poke/textures/pack/grass/grass-1-flower.png'),
+  grass: loadTexture('/Poke/textures/grass2.png'),
+  // grass: loadTexture('/Poke/textures/pack/grass/grass-1-flower.png'),
   grass_sand: loadTexture('/Poke/textures/grass_sand.png'),
   ground: loadTexture('/Poke/textures/ground.png'),
   grassSide: loadTexture('/Poke/textures/grass_side.png'),
@@ -31,7 +32,8 @@ export const textures = {
   stone: loadTexture('/Poke/textures/pack/rock-1/rock-2-4.png'),
   tree: loadTexture('/Poke/textures/tree.png'),
   leaves: loadTexture('/Poke/textures/leaves.png'),
-  sand: loadTexture('/Poke/textures/pack/sand/sand-2.png'),
+  sand: loadTexture('/Poke/textures/sand.png'),
+  // sand: loadTexture('/Poke/textures/pack/sand/sand-2.png'),
   bush: loadTexture('/Poke/textures/bush.png'),
   jungleTreeSide: loadTexture('/Poke/textures/jungle_tree_side.png'),
   jungleTreeTop: loadTexture('/Poke/textures/jungle_tree_top.png'),

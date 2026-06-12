@@ -1,5 +1,10 @@
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
-import { SRGBColorSpace, TextureLoader } from 'three'
+import {
+  EquirectangularReflectionMapping,
+  SRGBColorSpace,
+  TextureLoader,
+} from 'three'
+import { HDRLoader } from 'three/examples/jsm/Addons.js'
 
 const loader = new FBXLoader()
 const textureLoader = new TextureLoader()
@@ -21,5 +26,12 @@ export function loadTexture(path) {
       undefined,
       reject,
     )
+  })
+}
+
+export function loadHDR(path) {
+  return new HDRLoader().load(path, (texture) => {
+    texture.mapping = EquirectangularReflectionMapping
+    return texture
   })
 }

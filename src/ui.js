@@ -22,11 +22,10 @@ export function setupUI(scene, world, player) {
   //   .add(world.params.grass, 'maxPatchSize', 0, 10, 1)
   //   .name('Max Patch Size')
 
-  // const playerFolder = gui.addFolder('Player')
-  // playerFolder.add(player, 'maxSpeed', 1, 20, 0.1).name('Max Speed')
-  // playerFolder.add(player, 'jumpSpeed', 1, 10, 0.1).name('Jump Speed')
-  // playerFolder.add(player.boundsHelper, 'visible').name('Show Player Bounds')
-  // playerFolder.add(player.cameraHelper, 'visible').name('Show Camera Helper')
+  const playerFolder = gui.addFolder('Player')
+  playerFolder
+    .add(player.model, 'eyeTextureOffsetY', -1.5, -1, 0.01)
+    .name('Eye Y')
 
   // const treesFolder = gui.addFolder('Trees').close()
   // treesFolder.add(world.params.trees, 'frequency', 0, 0.1).name('Frequency')
@@ -66,6 +65,6 @@ export function setupUI(scene, world, player) {
   // }
 
   gui.onChange(() => {
-    world.generate()
+    // world.generate()
   })
 }

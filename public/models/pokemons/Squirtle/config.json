@@ -1,0 +1,19 @@
+{
+    "model": "/Poke/models/pokemons/Squirtle/Model.fbx",
+    "animations": {
+        "idle": "/Poke/models/pokemons/Squirtle/animations/Idle.fbx",
+        "walk": "/Poke/models/pokemons/Squirtle/animations/Walking.fbx",
+        "run": "/Poke/models/pokemons/Squirtle/animations/Run.fbx"
+    },
+    "textures": {
+        "Squirtle": [
+            "/Poke/models/pokemons/Squirtle/textures/pm0007_00_Body1.png",
+            "/Poke/models/pokemons/Squirtle/textures/pm0007_00_Eye1.png"
+        ]
+    },
+    "params": {
+        "scale": 0.005,
+        "radius": 0.2,
+        "height": 0.6
+    }
+}

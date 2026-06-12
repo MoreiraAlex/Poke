@@ -23,18 +23,41 @@ import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js'
 import { RNG } from './rng'
 import { blocks, textures } from './blocks'
 import { Water } from 'three/examples/jsm/Addons.js'
+import { NPC } from './npc'
+import { items } from './items'
+import { Pokemon } from './entitiesNew/pokemon'
 
 export class WorldChunk extends Group {
-  constructor(size, params, rapier, physicsWorld) {
+  constructor(
+    size,
+    params,
+    rapier,
+    physicsWorld,
+    terrainMap,
+    resources,
+    chunkId,
+    scene,
+    assetManager,
+  ) {
     super()
 
     this.rapier = rapier
     this.physicsWorld = physicsWorld
+    this.scene = scene
+    this.assetManager = assetManager
+
+    this.physicsBodies = []
+    this.physicsColliders = []
+
+    this.entities = []
+
+    this.chunkId = chunkId
 
     this.size = size
     this.params = params
 
-    this.terrainMap = []
+    this.terrainMap = terrainMap
+    this.resources = resources
     this.loaded = false
   }
 
@@ -46,7 +69,9 @@ export class WorldChunk extends Group {
     this.generateTerrain(rng)
 
     this.generateSurfaceMesh(rng)
-    this.generateCloudsMeshes(rng)
+    // this.generateCloudsMeshes(rng)
+
+    this.generateNPCs(rng)
 
     this.loaded = true
   }
@@ -175,6 +200,7 @@ export class WorldChunk extends Group {
           0,
           Math.min(height, this.size.height - 1),
         )
+        // this.terrainMap[x][z].height = 30
         this.terrainMap[x][z].biome = biome
       }
     }
@@ -403,6 +429,9 @@ export class WorldChunk extends Group {
       )
 
       this.physicsWorld.createCollider(colliderDesc, body)
+
+      this.physicsBodies.push(body)
+      this.physicsColliders.push(colliderDesc)
 
       /*
        * RESOURCES
@@ -737,6 +766,9 @@ export class WorldChunk extends Group {
 
       this.physicsWorld.createCollider(colliderDesc, body)
 
+      this.physicsBodies.push(body)
+      this.physicsColliders.push(colliderDesc)
+
       /*
        * RESOURCES
        */
@@ -820,7 +852,7 @@ export class WorldChunk extends Group {
 
   generateResources(rng, biome) {
     if (biome === 'Forest' || biome === 'Jungle') {
-      // this.generateGrassMeshes(rng, biome)
+      this.generateGrassMeshes(rng, biome)
       this.generateTreeMeshes(rng, biome)
     }
 
@@ -829,9 +861,93 @@ export class WorldChunk extends Group {
     }
 
     this.generateRockMeshes(rng, biome)
+    this.generateRockThrowMeshes(rng, biome)
+    this.generateFruitMeshes(rng, biome)
     // this.generateMontainMeshes(rng, biome)
   }
 
+  generateNPCs(rng) {
+    const validPositions = []
+
+    for (let x = 0; x < this.size.width; x++) {
+      for (let z = 0; z < this.size.width; z++) {
+        const biome = this.getTerrainBiome(x, z)
+
+        /*
+         * biomes válidos
+         */
+        if (biome !== 'Forest' && biome !== 'Jungle') {
+          continue
+        }
+
+        const obj = this.getObj(x, z)
+
+        /*
+         * evita árvores/pedras/etc
+         */
+        if (obj) {
+          continue
+        }
+
+        const groundHeight = this.getSurfaceHeight(x, z)
+
+        /*
+         * evita água
+         */
+        if (groundHeight <= this.params.terrain.waterOffset) {
+          continue
+        }
+
+        validPositions.push({
+          x,
+          z,
+          groundHeight,
+        })
+      }
+    }
+
+    if (validPositions.length === 0) {
+      return
+    }
+
+    // const npcCount = Math.min(5, validPositions.length)
+    const npcCount = Math.min(
+      Math.floor(Math.random() * (validPositions.length + 1)),
+      1,
+    )
+
+    const pokemons = [
+      '/Poke/models/pokemons/Charmander/config.json',
+      // '/Poke/models/pokemons/Bulbasaur/config.json',
+      // '/Poke/models/pokemons/Squirtle/config.json',
+      // '/Poke/models/pokemons/Pikachu/config.json',
+      // '/Poke/models/pokemons/Caterpie/config.json',
+      // '/Poke/models/pokemons/Pidgey/config.json',
+    ]
+
+    for (let i = 0; i < npcCount; i++) {
+      const randomPosition =
+        validPositions[Math.floor(rng.random() * validPositions.length)]
+
+      const pokemonConfig = pokemons[Math.floor(rng.random() * pokemons.length)]
+
+      const npc = new Pokemon({
+        position: new Vector3(
+          randomPosition.x + this.position.x,
+          randomPosition.groundHeight + 1,
+          randomPosition.z + this.position.z,
+        ),
+        rapier: this.rapier,
+        physicsWorld: this.physicsWorld,
+        assetManager: this.assetManager, // Passa o assetManager único do seu jogo
+        jsonConfigPath: pokemonConfig,
+      })
+
+      npc.entityId = crypto.randomUUID()
+      this.entities.push(npc)
+      this.add(npc)
+    }
+  }
   /*
    * =========================================================
    * GRASS
@@ -967,6 +1083,7 @@ export class WorldChunk extends Group {
 
     grassMesh.count = bladeIndex
     grassMesh.instanceMatrix.needsUpdate = true
+    grassMesh.userData.ignoreRaycast = true
 
     this.add(grassMesh)
   }
@@ -1041,8 +1158,18 @@ export class WorldChunk extends Group {
 
       trunksMesh.setMatrixAt(trunkCount, matrix)
 
+      this.setObj(x, z, {
+        name: 'tree',
+        instanceId: trunkCount,
+        mesh: trunksMesh,
+        position: new Vector3(
+          x + this.position.x,
+          groundHeight,
+          z + this.position.z,
+        ),
+      })
+
       trunkCount++
-      this.setObj(x, z, 'tree')
 
       if (biome !== 'Desert') {
         leavesCount = this.generateTreeCanopy(
@@ -1071,6 +1198,9 @@ export class WorldChunk extends Group {
       )
 
       this.physicsWorld.createCollider(collider, body)
+
+      this.physicsBodies.push(body)
+      this.physicsColliders.push(collider)
     }
 
     trunksMesh.count = trunkCount
@@ -1133,126 +1263,6 @@ export class WorldChunk extends Group {
    * ROCKS
    * =========================================================
    */
-
-  generateRockMeshesOld(rng, biome) {
-    const biomeData = this.getBiomeData(biome)
-
-    const validPositions = this.getBiomePositions(biome)
-
-    if (validPositions.length === 0) {
-      return
-    }
-
-    const geometry = new DodecahedronGeometry(1, 0)
-    // const geometry = new BoxGeometry(1, 1)
-
-    // const mesh = new InstancedMesh(
-    //   geometry,
-    //   blocks.stone.material,
-    //   biomeData.rocks.maxCount,
-    // )
-
-    const mesh = new InstancedMesh(
-      geometry,
-      // blocks.stone.material,
-      new MeshBasicMaterial({
-        color: 0xff0000,
-        wireframe: true,
-      }),
-      biomeData.rocks.maxCount,
-    )
-
-    const debugMesh = new InstancedMesh(
-      geometry,
-      new MeshBasicMaterial({
-        color: 0x00ff00,
-        wireframe: true,
-      }),
-      biomeData.rocks.maxCount,
-    )
-
-    // mesh.castShadow = true
-    // mesh.receiveShadow = true
-
-    const matrix = new Matrix4()
-
-    const quaternion = new Quaternion()
-    const euler = new Euler()
-    const scale = new Vector3()
-
-    let count = 0
-
-    const totalRocks = Math.min(
-      Math.floor(validPositions.length * biomeData.rocks.frequency),
-      biomeData.rocks.maxCount,
-    )
-
-    for (let i = 0; i < totalRocks; i++) {
-      const randomPosition =
-        validPositions[Math.floor(rng.random() * validPositions.length)]
-
-      const { x, z, groundHeight } = randomPosition
-
-      const size =
-        biomeData.rocks.minSize +
-        rng.random() * (biomeData.rocks.maxSize - biomeData.rocks.minSize)
-
-      euler.set(
-        rng.random() * Math.PI,
-        rng.random() * Math.PI,
-        rng.random() * Math.PI,
-      )
-
-      quaternion.setFromEuler(euler)
-
-      scale.set(
-        size * (0.8 + rng.random() * 0.4),
-        size * (0.6 + rng.random() * 0.8),
-        size * (0.8 + rng.random() * 0.4),
-      )
-
-      matrix.compose(new Vector3(x, groundHeight, z), quaternion, scale)
-
-      debugMesh.position.set(x, groundHeight, z)
-      debugMesh.scale.set(scale.x * 0.9, scale.y * 0.9, scale.z * 0.9)
-      debugMesh.rotation.set(euler.x, euler.y, euler.z)
-
-      mesh.setMatrixAt(count, matrix)
-
-      count++
-      this.setObj(x, z, 'rock')
-
-      // const collider = this.rapier.ColliderDesc.cuboid(
-      //   scale.x * 0.8,
-      //   scale.y * 0.8,
-      //   scale.z * 0.8,
-      // )
-      const vertices = geometry.attributes.position.array
-      const collider = this.rapier.ColliderDesc.convexHull(vertices)
-      collider.setFriction(0)
-
-      const body = this.physicsWorld.createRigidBody(
-        this.rapier.RigidBodyDesc.fixed().setTranslation(
-          x + this.position.x,
-          groundHeight + this.position.y,
-          z + this.position.z,
-        ),
-        // .setTranslation(
-        //   x + this.position.x,
-        //   groundHeight + scale.y * 0.8 + this.position.y,
-        //   z + this.position.z,
-        // ),
-      )
-
-      this.physicsWorld.createCollider(collider, body)
-    }
-
-    mesh.count = count
-    mesh.instanceMatrix.needsUpdate = true
-
-    this.add(mesh)
-    this.add(debugMesh)
-  }
 
   generateRockMeshes(rng, biome) {
     const biomeData = this.getBiomeData(biome)
@@ -1413,10 +1423,22 @@ export class WorldChunk extends Group {
 
       this.physicsWorld.createCollider(colliderDesc, body)
 
+      this.physicsBodies.push(body)
+      this.physicsColliders.push(colliderDesc)
+
       /*
        * MAP DATA
        */
-      this.setObj(x, z, 'rock')
+      this.setObj(x, z, {
+        name: 'rock',
+        instanceId: count,
+        mesh,
+        position: new Vector3(
+          x + this.position.x,
+          groundHeight,
+          z + this.position.z,
+        ),
+      })
 
       count++
     }
@@ -1436,6 +1458,218 @@ export class WorldChunk extends Group {
      * DEBUG
      */
     // this.add(debugMesh)
+  }
+
+  generateRockThrowMeshes(rng, biome) {
+    const biomeData = this.getBiomeData(biome)
+    const validPositions = this.getBiomePositions(biome)
+
+    if (validPositions.length === 0) {
+      return
+    }
+
+    const geometry = items.rock.geometry
+
+    const mesh = new InstancedMesh(
+      geometry,
+      items.rock.material,
+      biomeData.rocks.maxCount,
+    )
+
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.name = 'rockThrow'
+
+    // mesh.userData.resource
+
+    if (!mesh.userData.resources) {
+      mesh.userData.resources = []
+    }
+
+    /*
+     * HELPERS
+     */
+    const matrix = new Matrix4()
+
+    const quaternion = new Quaternion()
+    const euler = new Euler()
+
+    const visualScale = new Vector3()
+
+    let count = 0
+
+    const totalRocks = Math.min(
+      Math.floor(validPositions.length * (biomeData.rocks.frequency * 3)),
+      biomeData.rocks.maxCount,
+    )
+
+    for (let i = 0; i < totalRocks; i++) {
+      const randomPosition =
+        validPositions[Math.floor(rng.random() * validPositions.length)]
+
+      const { x, z, groundHeight } = randomPosition
+      const size = 1
+
+      /*
+       * ROTATION
+       */
+      euler.set(
+        rng.random() * Math.PI,
+        rng.random() * Math.PI,
+        rng.random() * Math.PI,
+      )
+
+      quaternion.setFromEuler(euler)
+
+      /*
+       * VISUAL SCALE
+       */
+      visualScale.set(size * 1.2, size * 0.8, size * 1.1)
+
+      /*
+       * VISUAL ROCK
+       */
+      matrix.compose(new Vector3(x, groundHeight, z), quaternion, visualScale)
+      mesh.setMatrixAt(count, matrix)
+
+      const obj = {
+        name: 'rockThrow',
+        type: 'rock',
+        chunkId: this.chunkId,
+        instanceId: count,
+        mesh,
+        position: new Vector3(
+          x + this.position.x,
+          groundHeight,
+          z + this.position.z,
+        ),
+      }
+
+      mesh.userData.resources.push(obj)
+
+      /*
+       * MAP DATA
+       */
+      this.setObj(x, z, obj)
+
+      this.resources.push(obj)
+
+      count++
+    }
+
+    /*
+     * FINALIZE
+     */
+    mesh.count = count
+    mesh.instanceMatrix.needsUpdate = true
+
+    this.add(mesh)
+  }
+
+  generateFruitMeshes(rng, biome) {
+    const biomeData = this.getBiomeData(biome)
+    const validPositions = this.getBiomePositions(biome)
+
+    if (validPositions.length === 0) {
+      return
+    }
+
+    const geometry = items.fruit.geometry
+
+    const mesh = new InstancedMesh(
+      geometry,
+      items.fruit.material,
+      biomeData.rocks.maxCount,
+    )
+
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.name = 'rockThrow'
+
+    // mesh.userData.resource
+
+    if (!mesh.userData.resources) {
+      mesh.userData.resources = []
+    }
+
+    /*
+     * HELPERS
+     */
+    const matrix = new Matrix4()
+
+    const quaternion = new Quaternion()
+    const euler = new Euler()
+
+    const visualScale = new Vector3()
+
+    let count = 0
+
+    const totalRocks = Math.min(
+      Math.floor(validPositions.length * (biomeData.rocks.frequency * 3)),
+      biomeData.rocks.maxCount,
+    )
+
+    for (let i = 0; i < totalRocks; i++) {
+      const randomPosition =
+        validPositions[Math.floor(rng.random() * validPositions.length)]
+
+      const { x, z, groundHeight } = randomPosition
+      const size = 1
+
+      /*
+       * ROTATION
+       */
+      euler.set(
+        rng.random() * Math.PI,
+        rng.random() * Math.PI,
+        rng.random() * Math.PI,
+      )
+
+      quaternion.setFromEuler(euler)
+
+      /*
+       * VISUAL SCALE
+       */
+      visualScale.set(size * 1.2, size * 0.8, size * 1.1)
+
+      /*
+       * VISUAL ROCK
+       */
+      matrix.compose(new Vector3(x, groundHeight, z), quaternion, visualScale)
+      mesh.setMatrixAt(count, matrix)
+
+      const obj = {
+        name: 'fruit',
+        type: 'fruit',
+        chunkId: this.chunkId,
+        instanceId: count,
+        mesh,
+        position: new Vector3(
+          x + this.position.x,
+          groundHeight,
+          z + this.position.z,
+        ),
+      }
+
+      mesh.userData.resources.push(obj)
+
+      /*
+       * MAP DATA
+       */
+      this.setObj(x, z, obj)
+
+      this.resources.push(obj)
+
+      count++
+    }
+
+    /*
+     * FINALIZE
+     */
+    mesh.count = count
+    mesh.instanceMatrix.needsUpdate = true
+
+    this.add(mesh)
   }
 
   generateMontainMeshes(rng, biome) {
@@ -1515,6 +1749,9 @@ export class WorldChunk extends Group {
       )
 
       this.physicsWorld.createCollider(collider, body)
+
+      this.physicsBodies.push(body)
+      this.physicsColliders.push(collider)
     }
 
     mesh.count = count
@@ -1835,9 +2072,43 @@ export class WorldChunk extends Group {
   }
 
   disposeInstances() {
+    /*
+     * NPCS
+     */
+    this.entities.forEach((entity) => {
+      entity.destroy()
+    })
+
+    this.entities = []
+
+    /*
+     * REMOVE PHYSICS
+     */
+    this.physicsColliders.forEach((collider) => {
+      this.physicsWorld.removeCollider(collider, true)
+    })
+
+    this.physicsBodies.forEach((body) => {
+      this.physicsWorld.removeRigidBody(body)
+    })
+
+    this.physicsColliders = []
+    this.physicsBodies = []
+
+    /*
+     * DISPOSE THREE
+     */
     this.traverse((obj) => {
-      if (obj.dispose) {
-        obj.dispose()
+      if (obj.geometry) {
+        obj.geometry.dispose()
+      }
+
+      if (obj.material) {
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach((m) => m.dispose())
+        } else {
+          obj.material.dispose()
+        }
       }
     })
 

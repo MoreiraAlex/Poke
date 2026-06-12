@@ -1,81 +1,42 @@
-import {
-  AnimationMixer,
-  CapsuleGeometry,
-  LoopOnce,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Vector3,
-} from 'three'
+import { CapsuleGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 
-import { loadFBX, loadTexture } from './utils/loader'
-import { RockProjectile } from './rockProjectile'
+import { CharacterModel } from './components/CharacterModel'
 
 export class NPC {
   constructor(
+    entities,
     scene,
     rapier,
     physicsWorld,
     position = new Vector3(),
-    target = null,
+    stats,
+    skin = '01',
   ) {
+    this.entities = entities
     this.scene = scene
     this.rapier = rapier
     this.physicsWorld = physicsWorld
 
-    this.target = target
+    this.alive = true
 
-    this.projectiles = []
+    this.stats = stats
 
     /*
      * CONFIG
      */
-    this.walkSpeed = 2
+    this.walkSpeed = 1.5
 
-    this.radius = 0.3
-    this.height = 1.3
-
-    this.followRange = 10
-    this.attackRange = 6
-    this.stopDistance = 3
+    this.radius = 0.2
+    this.height = 0.6
 
     this.wanderRadius = 6
     this.wanderInterval = 4
 
     /*
-     * STATES
+     * WANDER
      */
-    this.state = 'idle'
-
-    this.isCasting = false
-
     this.wanderTimer = 0
     this.wanderTarget = null
-
-    /*
-     * TRAINER
-     */
-    this.trainer = {
-      name: 'Ash',
-      level: 5,
-
-      hp: {
-        curent: 100,
-        max: 100,
-      },
-
-      stamina: {
-        curent: 100,
-        max: 100,
-      },
-
-      xp: {
-        curent: 0,
-        max: 1000,
-      },
-
-      image: 'https://play.pokemonshowdown.com/sprites/trainers/ash.png',
-    }
 
     /*
      * BODY
@@ -88,6 +49,8 @@ export class NPC {
 
     this.body = this.physicsWorld.createRigidBody(bodyDesc)
 
+    this.body.lockRotations(true)
+
     const colliderDesc = this.rapier.ColliderDesc.capsule(
       this.height / 2 - this.radius,
       this.radius,
@@ -98,490 +61,162 @@ export class NPC {
 
     this.collider = this.physicsWorld.createCollider(colliderDesc, this.body)
 
-    this.body.lockRotations(true)
-
     /*
      * DEBUG
      */
-    this.mesh = new Mesh(
+    this.model = new Mesh(
       new CapsuleGeometry(this.radius, this.height - this.radius * 2),
+
       new MeshBasicMaterial({
-        color: 0x00ff00,
-        wireframe: true,
+        color: Math.random() * 0xffffff,
+        // wireframe: true,
       }),
     )
 
-    // scene.add(this.mesh)
+    // this.scene.add(this.mesh)
+    this.model.userData.entity = this
+    this.scene.add(this.model)
 
     /*
      * MODEL
      */
-    this.model = null
+    // this.model = null
 
-    this.mixer = null
+    // const model = new CharacterModel()
 
-    this.actions = {}
-    this.activeAction = null
+    // model.load('Male', position, skin).then(() => {
+    //   this.model = model
+    //   this.scene.add(this.model.mesh)
 
-    this.animationFadeDuration = 0.15
+    //   this.model.animator.play('idle')
 
-    /*
-     * INIT
-     */
-    this.loadModel()
-
-    this.createNameplate()
+    //   if (this.onLoad) {
+    //     this.onLoad()
+    //   }
+    // })
   }
 
   /*
-   * GET POSITION
+   * POSITION
    */
   get position() {
-    if (this.model) return this.model.position
+    if (this.model) {
+      // return this.model.mesh.position
+      return this.model.position
+    }
 
     return this.mesh.position
   }
 
   /*
-   * NAMEPLATE
-   */
-  createNameplate() {
-    this.nameplate = document.createElement('div')
-
-    this.nameplate.className = `
-      absolute
-      top-0
-      left-0
-      pointer-events-none
-      z-50
-      flex
-      flex-col
-      items-center
-    `
-
-    this.nameplate.innerHTML = `
-      <div class="flex flex-col items-center gap-1">
-
-        <div
-          class="
-            bg-black/70
-            px-2
-            py-[2px]
-            rounded
-            text-white
-            text-[10px]
-            font-bold
-            border
-            border-black/40
-            whitespace-nowrap
-          "
-        >
-          ${this.trainer.name}
-          <span class="text-yellow-300">
-            Lv.${this.trainer.level}
-          </span>
-        </div>
-
-        <div
-          class="
-            w-24
-            h-2
-            bg-black/70
-            rounded
-            overflow-hidden
-            border
-            border-black/50
-          "
-        >
-          <div
-            class="
-              npc-hp
-              h-full
-              w-full
-              bg-gradient-to-r
-              from-green-400
-              to-green-600
-              transition-all
-              duration-200
-            "
-          ></div>
-        </div>
-
-      </div>
-    `
-
-    document.body.appendChild(this.nameplate)
-
-    this.hpBar = this.nameplate.querySelector('.npc-hp')
-  }
-
-  updateNameplate(camera) {
-    if (!this.model) return
-
-    const pos = this.position.clone()
-
-    pos.y += 2.2
-
-    pos.project(camera)
-
-    /*
-     * ATRÁS DA CÂMERA
-     */
-    if (pos.z > 1) {
-      this.nameplate.style.display = 'none'
-      return
-    }
-
-    this.nameplate.style.display = 'flex'
-
-    const x = (pos.x * 0.5 + 0.5) * window.innerWidth
-
-    const y = (-pos.y * 0.5 + 0.5) * window.innerHeight
-
-    this.nameplate.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`
-
-    /*
-     * HP
-     */
-    const hpPercent = (this.trainer.hp.curent / this.trainer.hp.max) * 100
-
-    this.hpBar.style.width = `${hpPercent}%`
-  }
-
-  /*
-   * MODEL
-   */
-  async loadModel() {
-    const idle = await loadFBX('/Poke/models/Male/animations/Idle.fbx')
-
-    const alphaMap = await loadTexture(
-      '/Poke/models/Male/textures/chara_d_alpha.png',
-    )
-
-    const textures = {
-      tr0001_00_faceSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_skin_col_00_01.png',
-      ),
-
-      tr0001_00_hairSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_hair_col_00_02.png',
-      ),
-
-      tr0001_00_capSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_cap_col_02.png',
-      ),
-
-      tr0001_00_skinSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_skin_col_00_01.png',
-      ),
-
-      tr0001_00_topsSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_tops_col_02.png',
-      ),
-
-      tr0001_00_bottomsSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_bottoms_col_02.png',
-      ),
-
-      tr0001_00_shoesSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_shoes_col_02.png',
-      ),
-
-      tr0001_00_bagSkin1: await loadTexture(
-        '/Poke/models/Male/textures/tr0001_00_bag_col_02.png',
-      ),
-    }
-
-    this.model = idle
-
-    this.model.scale.setScalar(0.01)
-
-    this.model.traverse((obj) => {
-      obj.userData.entity = this
-
-      if (!obj.isMesh) return
-
-      obj.castShadow = true
-      obj.receiveShadow = true
-
-      const texture = textures[obj.name]
-
-      if (!texture) return
-
-      obj.material = new MeshStandardMaterial({
-        map: texture,
-        alphaMap,
-        roughness: 1,
-        metalness: 0,
-      })
-    })
-
-    this.scene.add(this.model)
-
-    /*
-     * MIXER
-     */
-    this.mixer = new AnimationMixer(this.model)
-
-    /*
-     * ANIMATIONS
-     */
-    this.actions.idle = this.mixer.clipAction(idle.animations[0])
-
-    const walk = await loadFBX('/Poke/models/Male/animations/Walking.fbx')
-
-    this.actions.walk = this.mixer.clipAction(walk.animations[0])
-
-    const cast = await loadFBX('/Poke/models/Male/animations/Throw.fbx')
-
-    this.actions.cast = this.mixer.clipAction(cast.animations[0])
-
-    this.actions.cast.setLoop(LoopOnce, 1)
-    this.actions.cast.clampWhenFinished = true
-
-    /*
-     * DEFAULT
-     */
-    this.playAnimation('idle')
-  }
-
-  /*
-   * ANIMATION
-   */
-  playAnimation(name) {
-    const action = this.actions[name]
-
-    if (!action || this.activeAction === action) return
-
-    if (this.activeAction) {
-      this.activeAction.fadeOut(this.animationFadeDuration)
-    }
-
-    action.reset().fadeIn(this.animationFadeDuration).play()
-
-    this.activeAction = action
-  }
-
-  /*
    * UPDATE
    */
-  update(delta, camera) {
-    if (this.dead) return
-    /*
-     * MIXER
-     */
-    if (this.mixer) {
-      this.mixer.update(delta)
-    }
+  update(delta) {
+    if (!this.model) return
+
+    // this.model.animator.update(delta)
 
     /*
-     * SYNC BODY
+     * BODY POSITION
      */
     const pos = this.body.translation()
-    this.mesh.position.set(pos.x, pos.y, pos.z)
 
-    if (this.model) {
-      this.model.position.set(pos.x, pos.y - this.height / 2, pos.z)
+    // this.mesh.position.set(pos.x, pos.y, pos.z)
+    this.position.set(pos.x, pos.y, pos.z)
+
+    // this.model.mesh.position.set(pos.x, pos.y - this.height / 2, pos.z)
+
+    /*
+     * WANDER TIMER
+     */
+    this.wanderTimer += delta
+
+    /*
+     * NEW TARGET
+     */
+    if (!this.wanderTarget || this.wanderTimer >= this.wanderInterval) {
+      this.wanderTimer = 0
+
+      const angle = Math.random() * Math.PI * 2
+
+      const distance = Math.random() * this.wanderRadius
+
+      this.wanderTarget = this.position.clone()
+
+      this.wanderTarget.x += Math.cos(angle) * distance
+
+      this.wanderTarget.z += Math.sin(angle) * distance
     }
 
     /*
-     * TARGET
+     * DIRECTION
      */
-    let distanceToTarget = Infinity
-    const directionToTarget = new Vector3()
+    const direction = this.wanderTarget.clone().sub(this.position)
 
-    if (this.target) {
-      directionToTarget.copy(this.target.position).sub(this.position)
-      distanceToTarget = directionToTarget.length()
-      directionToTarget.normalize()
-    }
+    const distance = direction.length()
+
+    direction.normalize()
 
     /*
-     * STATE MACHINE
+     * MOVE
      */
-    if (distanceToTarget <= this.followRange) {
-      this.state = 'follow'
+    if (distance > 0.5) {
+      this.body.setLinvel(
+        {
+          x: direction.x * this.walkSpeed,
+          y: this.body.linvel().y,
+          z: direction.z * this.walkSpeed,
+        },
+        true,
+      )
+
+      /*
+       * ROTATION
+       */
+      this.model.rotation.y = Math.atan2(direction.x, direction.z)
+
+      /*
+       * ANIMATION
+       */
+      // this.model.animator.play('walk')
     } else {
-      this.state = 'wander'
+      /*
+       * STOP
+       */
+      this.body.setLinvel(
+        {
+          x: 0,
+          y: this.body.linvel().y,
+          z: 0,
+        },
+        true,
+      )
+
+      // this.model.animator.play('idle')
     }
-
-    /*
-     * FOLLOW
-     */
-    if (this.state === 'follow') {
-      /*
-       * LOOK
-       */
-      if (this.model) {
-        const rotation = Math.atan2(directionToTarget.x, directionToTarget.z)
-
-        this.model.rotation.y = rotation
-      }
-
-      /*
-       * MOVE
-       */
-      if (distanceToTarget > this.stopDistance) {
-        this.playAnimation('walk')
-
-        this.body.setLinvel(
-          {
-            x: directionToTarget.x * this.walkSpeed,
-            y: this.body.linvel().y,
-            z: directionToTarget.z * this.walkSpeed,
-          },
-          true,
-        )
-      } else {
-        this.playAnimation('idle')
-
-        this.body.setLinvel(
-          {
-            x: 0,
-            y: this.body.linvel().y,
-            z: 0,
-          },
-          true,
-        )
-      }
-
-      /*
-       * ATTACK
-       */
-      if (distanceToTarget <= this.attackRange) {
-        this.cast(this.target.position.clone())
-      }
-    }
-
-    /*
-     * WANDER
-     */
-    if (this.state === 'wander') {
-      this.wanderTimer += delta
-
-      /*
-       * NEW TARGET
-       */
-      if (!this.wanderTarget || this.wanderTimer >= this.wanderInterval) {
-        this.wanderTimer = 0
-
-        const angle = Math.random() * Math.PI * 2
-
-        const distance = Math.random() * this.wanderRadius
-
-        this.wanderTarget = this.position.clone()
-
-        this.wanderTarget.x += Math.cos(angle) * distance
-
-        this.wanderTarget.z += Math.sin(angle) * distance
-      }
-
-      const direction = this.wanderTarget.clone().sub(this.position)
-
-      const distance = direction.length()
-
-      direction.normalize()
-
-      /*
-       * MOVE
-       */
-      if (distance > 0.5) {
-        this.playAnimation('walk')
-
-        this.body.setLinvel(
-          {
-            x: direction.x * this.walkSpeed * 0.5,
-            y: this.body.linvel().y,
-            z: direction.z * this.walkSpeed * 0.5,
-          },
-          true,
-        )
-
-        /*
-         * LOOK
-         */
-        if (this.model) {
-          const rotation = Math.atan2(direction.x, direction.z)
-
-          this.model.rotation.y = rotation
-        }
-      } else {
-        this.playAnimation('idle')
-
-        this.body.setLinvel(
-          {
-            x: 0,
-            y: this.body.linvel().y,
-            z: 0,
-          },
-          true,
-        )
-      }
-    }
-
-    /*
-     * PROJECTILES
-     */
-    this.projectiles.forEach((p) => p.update(delta))
-
-    /*
-     * NAMEPLATE
-     */
-    this.updateNameplate(camera)
   }
 
-  /*
-   * CAST
-   */
-  cast(targetPosition) {
-    if (this.isCasting) return
+  takeDamage(value, criticalChance = 0.05, criticalMultiplier = 1.5) {
+    const isCritical = Math.random() < criticalChance
 
-    this.isCasting = true
+    let damage = Math.max(1, value - this.stats.defense)
 
-    this.playAnimation('cast')
+    if (isCritical) {
+      damage = Math.floor(damage * criticalMultiplier)
+    }
 
-    /*
-     * ROCK
-     */
-    setTimeout(() => {
-      if (this.dead) return
-      const start = this.position.clone()
-
-      start.y += 1.2
-
-      const direction = targetPosition.clone().sub(start).normalize()
-
-      const rock = new RockProjectile({
-        scene: this.scene,
-        start,
-        direction,
-      })
-
-      this.projectiles.push(rock)
-    }, 250)
-
-    /*
-     * RESET
-     */
-    setTimeout(() => {
-      if (this.dead) return
-      this.isCasting = false
-    }, 1200)
-  }
-
-  /*
-   * DAMAGE
-   */
-  takeDamage(value) {
-    this.trainer.hp.curent -= value
-
-    this.trainer.hp.curent = Math.max(0, this.trainer.hp.curent)
+    this.stats.hp.curent = Math.max(0, this.stats.hp.curent - damage)
 
     /*
      * DEAD
      */
-    if (this.trainer.hp.curent <= 0) {
+    if (this.stats.hp.curent <= 0) {
       this.destroy()
+    }
+
+    return {
+      damage,
+      isCritical,
     }
   }
 
@@ -589,60 +224,31 @@ export class NPC {
    * DESTROY
    */
   destroy() {
-    this.dead = true
+    this.alive = false
 
     /*
-     * REMOVE BODY
+     * BODY
      */
     if (this.body) {
       this.physicsWorld.removeRigidBody(this.body, true)
+
       this.body = null
     }
 
     /*
-     * REMOVE MODEL
+     * MODEL
      */
     if (this.model) {
       this.scene.remove(this.model)
-
-      this.model.traverse((obj) => {
-        if (!obj.isMesh) return
-
-        obj.geometry?.dispose()
-
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach((m) => m.dispose())
-        } else {
-          obj.material?.dispose()
-        }
-      })
 
       this.model = null
     }
 
     /*
-     * REMOVE DEBUG
+     * DEBUG
      */
     if (this.mesh) {
       this.scene.remove(this.mesh)
     }
-
-    /*
-     * REMOVE UI
-     */
-    if (this.nameplate) {
-      this.nameplate.remove()
-    }
-
-    /*
-     * REMOVE PROJECTILES
-     */
-    this.projectiles.forEach((p) => {
-      if (p.destroy) {
-        p.destroy()
-      }
-    })
-
-    this.projectiles = []
   }
 }
