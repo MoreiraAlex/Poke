@@ -36,7 +36,7 @@ export const GAME_CONFIG = {
       Jungle: { offset: 26 },
       Desert: { offset: 28 },
       Mountain: { offset: 32 },
-      Snow: { offset: 34 }
+      Snow: { offset: 34 },
     },
   },
   CHARACTER: {
@@ -52,4 +52,4 @@ export const GAME_CONFIG = {
     FRUIT_HEAL_VALUE: 0.75, // 75% of max HP
     FRUIT_STAMINA_COST: 2,
   },
-};
+}

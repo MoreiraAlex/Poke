@@ -5,7 +5,7 @@
  */
 
 // Fila de eventos a serem processados
-const eventQueue = [];
+const eventQueue = []
 
 /**
  * Tipo de evento para dano causado.
@@ -29,7 +29,7 @@ export function emitDamageDealt(target, amount, isCritical) {
     amount,
     isCritical,
     timestamp: Date.now(), // For debugging, but in game we might use frame count
-  });
+  })
 }
 
 /**
@@ -43,7 +43,7 @@ export function emitEntityDied(entity) {
     type: 'entity-died',
     entity,
     timestamp: Date.now(),
-  });
+  })
 }
 
 /**
@@ -54,8 +54,8 @@ export function emitEntityDied(entity) {
 export function processEvents(handleEvent) {
   // Processa todos os eventos na fila
   while (eventQueue.length > 0) {
-    const event = eventQueue.shift();
-    handleEvent(event);
+    const event = eventQueue.shift()
+    handleEvent(event)
   }
 }
 
@@ -63,5 +63,5 @@ export function processEvents(handleEvent) {
  * Limpa a fila de eventos (útil para testes ou reset).
  */
 export function clearEventQueue() {
-  eventQueue.length = 0;
+  eventQueue.length = 0
 }
