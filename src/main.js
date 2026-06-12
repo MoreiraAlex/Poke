@@ -19,10 +19,10 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import Stats from 'three/examples/jsm/libs/stats.module.js'
 import { World } from './world'
 import { blocks } from './blocks'
-// import { Player } from './entities/player'
 import { Player } from './entitiesNew/player'
 import { loadHDR } from './utils/loader'
 import { AssetManager } from './managers/assetManager'
+import { processEvents } from './core/events'
 
 await RAPIER.init()
 const gravity = { x: 0, y: -50, z: 0 }
@@ -240,8 +240,8 @@ function updateDayCycle(delta) {
     fogColor = lerpColor(new Color('#b67b61'), new Color('#16233a'), t)
     sunColor = lerpColor(new Color('#ff9b61'), new Color('#a8c6ff'), t)
 
-    ambient.intensity = lerp(0.2, 0.05, t)
-    sun.intensity = lerp(1, 0.2, t)
+    ambient.intensity = lerp(0.4, 0.2, t)
+    sun.intensity = lerp(2, 1, t)
   } else if (cycle < 0.9) {
     // ======================
     // NOITE -> AMANHECER
@@ -255,8 +255,8 @@ function updateDayCycle(delta) {
     fogColor = lerpColor(new Color('#16233a'), new Color('#b67b61'), t)
     sunColor = lerpColor(new Color('#a8c6ff'), new Color('#ff9b61'), t)
 
-    ambient.intensity = lerp(0.05, 0.2, t)
-    sun.intensity = lerp(0.2, 1, t)
+    ambient.intensity = lerp(0.4, 0.2, t)
+    sun.intensity = lerp(2, 1, t)
   } else {
     // ======================
     // AMANHECER -> DIA
@@ -270,8 +270,8 @@ function updateDayCycle(delta) {
     fogColor = lerpColor(new Color('#b67b61'), new Color('#66bdd0'), t)
     sunColor = lerpColor(new Color('#ff9b61'), new Color('#fff4d6'), t)
 
-    ambient.intensity = lerp(0.2, 0.4, t)
-    sun.intensity = lerp(1, 2, t)
+    ambient.intensity = lerp(0.4, 0.2, t)
+    sun.intensity = lerp(2, 1, t)
   }
 
   const angle = cycle * Math.PI * 2
@@ -293,11 +293,17 @@ function updateDayCycle(delta) {
   }
 }
 
+// Event processing function
+function handleEvent(event) {
+  // For now, just log the event. In a full implementation, systems would react to events.
+  console.log('Event received:', event)
+}
+
+// Render loop
 const FPS = 40
 const frameTime = 1000 / FPS
 let lastTime = 0
 
-// Render loop
 function update(time) {
   if (time - lastTime < frameTime) return
   lastTime = time
@@ -306,17 +312,53 @@ function update(time) {
   timer.update(time)
   const delta = timer.getDelta()
 
+  // Fixed tick systems (physics, logic)
   physicsWorld.step()
-
   player.update(delta)
   world.update(player, delta)
   updateDayCycle(delta)
 
+  // Process events emitted during the fixed tick
+  processEvents(handleEvent)
+
+  // Update entities (NPCs, etc.)
   for (let i = world.entities.length - 1; i >= 0; i--) {
     const npc = world.entities[i]
     if (npc.body) npc.update(delta)
   }
 
+  // Variable tick systems (visual effects, animations)
+  for (let i = world.effects.length - 1; i >= 0; i--) {
+    const effect = world.effects[i]
+    effect.userData.life -= delta
+
+    /*
+     * MOVE
+     */
+    effect.position.add(
+      effect.userData.velocity.clone().multiplyScalar(delta),
+    )
+
+    /*
+     * GRAVITY
+     */
+    effect.userData.velocity.y -= effect.gravity * delta
+
+    /*
+     * SHRINK
+     */
+    effect.scale.multiplyScalar(effect.shrink)
+
+    /*
+     * REMOVE
+     */
+    if (effect.userData.life <= 0) {
+      scene.remove(effect)
+      world.effects.splice(i, 1)
+    }
+  }
+
+  // Update grass animation shaders
   const shader = blocks.bush.material.userData.shader
   if (shader) {
     // shader.uniforms.uTime.value = performance.now() * 0.001

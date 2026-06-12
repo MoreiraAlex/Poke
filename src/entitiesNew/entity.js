@@ -1,6 +1,7 @@
 import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import { CharacterModel } from '../components/CharacterModel'
 import { CharacterStats } from '../components/characterStats'
+import { emitDamageDealt, emitEntityDied } from '../core/events'
 
 export class Entity extends Group {
   constructor(position = new Vector3(), rapier, physicsWorld) {
@@ -211,8 +212,8 @@ export class Entity extends Group {
        * POSITION
        */
       // const pos = this.body.translation()
-      // this.debug.body.position.set(pos.x, pos.y, pos.z)
-      this.debug.body.position.y = this.height / 2
+      // // this.debug.body.position.set(pos.x, pos.y, pos.z)
+      // this.debug.body.position.y = this.height / 2
 
       // if (!this.debug.attackArrow) {
       //   this.debug.attackArrow = new ArrowHelper(
@@ -223,14 +224,14 @@ export class Entity extends Group {
       //   )
 
       //   this.debug.attackArrow.renderOrder = 999
-      //   this.debug.attackArrow.userData.ignoreRaycast = true
+      //   // this.debug.attackArrow.userData.ignoreRaycast = true
 
-      //   this.debug.attackArrow.children.forEach((c) => {
-      //     c.userData.ignoreRaycast = true
-      //     c.renderOrder = 999
-      //   })
+      //   // this.debug.attackArrow.children.forEach((c) => {
+      //   //   c.userData.ignoreRaycast = true
+      //   //   c.renderOrder = 999
+      //   // })
 
-      //   this.scene.add(this.debug.attackArrow)
+      //   // this.scene.add(this.debug.attackArrow)
       // }
 
       /*
@@ -278,7 +279,12 @@ export class Entity extends Group {
       criticalMultiplier,
     )
 
+    // Emitimos evento de dano causado
+    emitDamageDealt(this, damage, isCritical)
+
     if (this.stats.hp.current <= 0) {
+      // Emitimos evento de entidade morta
+      emitEntityDied(this)
       this.destroy()
     }
 
